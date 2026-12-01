@@ -62,6 +62,76 @@ const URGENCIAS_SIN_CONVERSION = ["solo_cotizando"];
 
 const PERFILES = ["Constructora", "Arquitecto", "Contratista", "Particular"];
 
+/* ---------- Cotizar por producto ---------- */
+
+// Los botones de cada tarjeta y el de su ficha tecnica traen data-producto. Con
+// eso este mismo formulario cambia m2 y claro por las opciones de ESE producto y
+// el numero de piezas: Isaac recibe el pedido listo y no tiene que repreguntar.
+// Lo demas (municipio, urgencia, perfil, folio, Firestore, conversion) no cambia;
+// la urgencia en particular se queda porque de ella depende que "solo estoy
+// cotizando" no cuente como conversion.
+//
+// Las medidas son las del proveedor. No agregar ninguna que no se fabrique.
+const PRODUCTOS = {
+    vigueta:   { nombre: "Semivigueta",            titulo: "Cotiza Semivigueta",            campos: ["peralte", "largo"] },
+    bovedilla: { nombre: "Bovedilla",              titulo: "Cotiza Bovedilla",              campos: ["tipo_bovedilla", "medida_bovedilla"] },
+    caseton:   { nombre: "Casetón",                titulo: "Cotiza Casetón",                campos: ["altura_caseton"] },
+    placas:    { nombre: "Placas de poliestireno", titulo: "Cotiza Placas de Poliestireno", campos: ["medida_placas"] }
+};
+
+const PERALTES = [
+    { value: "P-15", label: "P-15 (15 cm)" },
+    { value: "P-20", label: "P-20 (20 cm)" }
+];
+
+// De 1.00 a 7.00 m en pasos de 10 cm, igual que el cotizador interno. Se arma
+// en centimetros enteros para no arrastrar errores de punto flotante.
+const LARGOS = (function () {
+    const lista = [];
+    for (let cm = 100; cm <= 700; cm += 10) {
+        const m = (cm / 100).toFixed(2);
+        lista.push({ value: m, label: m + " m" });
+    }
+    return lista;
+})();
+
+// Largo de pieza arriba del cual la vigueta pasa su claro maximo garantizado,
+// contando los 20 cm de apoyo que suma el Estimador. Se avisa, no se bloquea:
+// el pedido entra igual y Isaac lo revisa con el cliente.
+const LARGO_AVISO = {
+    "P-15": { largo: 5.00, claro: "4.80" },
+    "P-20": { largo: 5.60, claro: "5.40" }
+};
+
+const BOVEDILLAS_POR_TIPO = {
+    concreto: [
+        { value: "concreto 75x25x15 cm", label: "75 × 25 × 15 cm" },
+        { value: "concreto 70x20x20 cm", label: "70 × 20 × 20 cm" }
+    ],
+    poliestireno: [
+        { value: "poliestireno 1.22x0.63x15 cm", label: "1.22 × 0.63 × 15 cm" },
+        { value: "poliestireno 1.22x0.63x20 cm", label: "1.22 × 0.63 × 20 cm" },
+        { value: "poliestireno de 25 cm (sobre pedido)", label: "25 cm (sobre pedido)" }
+    ]
+};
+
+const ALTURAS_CASETON = [
+    { value: "40x40x15 cm", label: "40 × 40 × 15 cm" },
+    { value: "40x40x20 cm", label: "40 × 40 × 20 cm" },
+    { value: "40x40x25 cm", label: "40 × 40 × 25 cm" }
+];
+
+// El mismo tope que aceptan las reglas de Firestore.
+const PIEZAS_MAX = 100000;
+
+// "Semivigueta P-15, largo 3.80 m" / "Bovedilla de concreto 75x25x15 cm" /
+// "Casetón 40x40x20 cm" / "Placas de poliestireno, medida <la que escribio>"
+function describirProducto(producto, medida) {
+    if (producto === "bovedilla") return "Bovedilla de " + medida;
+    if (producto === "placas") return "Placas de poliestireno, medida " + medida;
+    return PRODUCTOS[producto].nombre + " " + medida;
+}
+
 /* ---------- GCLID ---------- */
 
 // Se captura desde el primer render aunque todavia no haya campana corriendo:
@@ -176,10 +246,17 @@ function conTope(promesa, ms) {
 
 function armarMensaje(datos, folio) {
     const urgencia = URGENCIAS.find(u => u.value === datos.urgencia);
-    return "Hola, quiero cotizar losa.\n" +
-        "Folio: " + folio + "\n" +
-        "Metros: " + datos.metros + " m2\n" +
-        "Claro: " + datos.claro + " m\n" +
+    // Por producto el pedido va en la primera linea, tal cual lo va a leer Isaac.
+    // El folio se queda en los dos casos: es lo que une el chat con el lead.
+    const encabezado = datos.producto
+        ? "Hola, quiero cotizar " + describirProducto(datos.producto, datos.medida) + ", " +
+            datos.piezas + (datos.piezas === 1 ? " pieza.\n" : " piezas.\n") +
+            "Folio: " + folio + "\n"
+        : "Hola, quiero cotizar losa.\n" +
+            "Folio: " + folio + "\n" +
+            "Metros: " + datos.metros + " m2\n" +
+            "Claro: " + datos.claro + " m\n";
+    return encabezado +
         "Municipio: " + datos.municipio + "\n" +
         "Para: " + (urgencia ? urgencia.label : datos.urgencia) + "\n" +
         "Soy: " + datos.perfil +
@@ -217,12 +294,67 @@ function construirModal() {
       '<div class="modal-body">' +
         '<form id="leadForm" novalidate>' +
           '<div class="lead-grid">' +
-            '<div class="calc-field">' +
+            // data-prod decide que campo se ve: "general" solo en el formulario
+            // de losa (m2 y claro), el nombre de un producto solo en ese producto
+            // y "producto" en cualquiera de los cuatro. Lo que no trae data-prod
+            // se ve siempre.
+            '<div class="calc-field" data-prod="vigueta" hidden>' +
+              '<label for="lead-peralte">Peralte</label>' +
+              '<select id="lead-peralte" name="peralte">' +
+                '<option value="">Selecciona...</option>' + opciones(PERALTES) +
+              '</select>' +
+              '<p class="lead-error" data-error="peralte"></p>' +
+            '</div>' +
+            '<div class="calc-field" data-prod="vigueta" hidden>' +
+              '<label for="lead-largo">Largo de cada pieza</label>' +
+              '<select id="lead-largo" name="largo">' +
+                '<option value="">Selecciona...</option>' + opciones(LARGOS) +
+              '</select>' +
+              '<p class="lead-error" data-error="largo"></p>' +
+            '</div>' +
+            '<div class="calc-field" data-prod="bovedilla" hidden>' +
+              '<label for="lead-tipo-bovedilla">Tipo</label>' +
+              '<select id="lead-tipo-bovedilla" name="tipo_bovedilla">' +
+                '<option value="">Selecciona...</option>' +
+                '<option value="concreto">Concreto</option>' +
+                '<option value="poliestireno">Poliestireno</option>' +
+              '</select>' +
+              '<p class="lead-error" data-error="tipo_bovedilla"></p>' +
+            '</div>' +
+            '<div class="calc-field" data-prod="bovedilla" hidden>' +
+              '<label for="lead-medida-bovedilla">Medida</label>' +
+              '<select id="lead-medida-bovedilla" name="medida_bovedilla" disabled>' +
+                '<option value="">Elige primero el tipo</option>' +
+              '</select>' +
+              '<p class="lead-error" data-error="medida_bovedilla"></p>' +
+            '</div>' +
+            '<div class="calc-field" data-prod="caseton" hidden>' +
+              '<label for="lead-altura-caseton">Medida y altura</label>' +
+              '<select id="lead-altura-caseton" name="altura_caseton">' +
+                '<option value="">Selecciona...</option>' + opciones(ALTURAS_CASETON) +
+              '</select>' +
+              '<p class="lead-error" data-error="altura_caseton"></p>' +
+            '</div>' +
+            '<div class="calc-field lead-full" data-prod="placas" hidden>' +
+              '<label for="lead-medida-placas">Medida que necesitas</label>' +
+              '<input type="text" id="lead-medida-placas" name="medida_placas" maxlength="60" autocomplete="off" placeholder="Escr&iacute;bela como viene en tu proyecto">' +
+              '<p class="lead-hint">Las fabricamos a los requerimientos de tu proyecto, altura variable.</p>' +
+              '<p class="lead-error" data-error="medida_placas"></p>' +
+            '</div>' +
+            // type=text y no number: el number deja pasar "e", "-" y "." y en
+            // varios navegadores entrega "" en vez del texto. Aqui se limpia a
+            // puros digitos al teclear, como el telefono.
+            '<div class="calc-field lead-full" data-prod="producto" hidden>' +
+              '<label for="lead-piezas">N&uacute;mero de piezas</label>' +
+              '<input type="text" id="lead-piezas" name="piezas" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" placeholder="Ej: 70">' +
+              '<p class="lead-error" data-error="piezas"></p>' +
+            '</div>' +
+            '<div class="calc-field" data-prod="general">' +
               '<label for="lead-metros">&iquest;Cu&aacute;ntos m&sup2; de losa?</label>' +
               '<input type="number" id="lead-metros" name="metros" min="1" step="1" inputmode="numeric" placeholder="Ej: 120" required>' +
               '<p class="lead-error" data-error="metros"></p>' +
             '</div>' +
-            '<div class="calc-field">' +
+            '<div class="calc-field" data-prod="general">' +
               '<label for="lead-claro">&iquest;Cu&aacute;l es el claro?</label>' +
               '<input type="number" id="lead-claro" name="claro" min="0.5" step="0.1" inputmode="decimal" placeholder="Ej: 4.5" required>' +
               '<p class="lead-hint">Metros entre apoyos, de muro a muro.</p>' +
@@ -264,6 +396,7 @@ function construirModal() {
           '<button type="submit" class="btn-primary lead-submit" id="leadSubmit">' +
             '<span class="lead-submit-txt">Enviar y abrir WhatsApp</span>' +
           '</button>' +
+          '<button type="button" class="lead-cancelar" id="leadCancelar" data-prod="producto" hidden>Cancelar</button>' +
           '<p class="lead-pie">Te contesta Isaac Mojica. Sin costo y sin compromiso.<br>Al enviar aceptas nuestro <a href="/privacidad.html" target="_blank" rel="noopener">Aviso de Privacidad</a>.</p>' +
         '</form>' +
         '<div class="lead-ok" id="leadOk" hidden>' +
@@ -299,21 +432,42 @@ document.addEventListener("DOMContentLoaded", function () {
     // Sin esto no hay forma de distinguir "nadie quiere cotizar" de "todos abren
     // el formulario y se rajan". Cada paso se manda a GA4 por separado para poder
     // leer el embudo completo: abierto -> empezado -> enviado, y donde se cae.
-    const CAMPOS = ["metros", "claro", "municipio", "urgencia", "perfil", "nombre", "telefono"];
+    const CAMPOS = ["metros", "claro",
+        "peralte", "largo", "tipo_bovedilla", "medida_bovedilla", "altura_caseton", "medida_placas", "piezas",
+        "municipio", "urgencia", "perfil", "nombre", "telefono"];
     // Solo los obligatorios cuentan para `primer_faltante`: con nombre y
     // telefono opcionales, "falta nombre" ya no significa que algo espantara.
     const CAMPOS_OBLIGATORIOS = ["metros", "claro", "municipio", "urgencia", "perfil"];
+    const COMUNES_OBLIGATORIOS = ["municipio", "urgencia", "perfil"];
     let embudo = null;
+
+    // En modo producto los obligatorios son las opciones de ese producto y las
+    // piezas en lugar de m2 y claro.
+    function obligatorios() {
+        const p = PRODUCTOS[form.dataset.producto];
+        return p ? p.campos.concat(["piezas"], COMUNES_OBLIGATORIOS) : CAMPOS_OBLIGATORIOS;
+    }
+
+    function productoActual() {
+        return form.dataset.producto || "general";
+    }
 
     function medir(evento, params) {
         if (typeof gtag !== "function") return;
         gtag("event", evento, params || {});
     }
 
+    // Un campo escondido por el modo no cuenta, aunque guarde un valor de la
+    // vez anterior que se abrio el formulario.
+    function seVe(el) {
+        const caja = el.closest("[data-prod]");
+        return !caja || !caja.hidden;
+    }
+
     function camposLlenos() {
         return CAMPOS.filter(function (n) {
             const el = form.querySelector('[name="' + n + '"]');
-            return el && el.value.trim() !== "";
+            return el && seVe(el) && el.value.trim() !== "";
         });
     }
 
@@ -323,12 +477,13 @@ document.addEventListener("DOMContentLoaded", function () {
         const llenos = camposLlenos();
         medir("cotizador_abandonado", {
             origen: embudo.origen,
+            producto: embudo.producto,
             motivo: motivo,
             campos_llenos: llenos.length,
             ultimo_campo: embudo.ultimoCampo || "ninguno",
             // El primero que falta es, casi siempre, el campo que los espanto.
             // "ninguno" = lleno todos los obligatorios y aun asi no envio.
-            primer_faltante: CAMPOS_OBLIGATORIOS.filter(function (c) { return llenos.indexOf(c) === -1; })[0] || "ninguno",
+            primer_faltante: obligatorios().filter(function (c) { return llenos.indexOf(c) === -1; })[0] || "ninguno",
             segundos: Math.round((Date.now() - embudo.inicio) / 1000),
             // pagehide corre mientras la pagina ya se esta muriendo: sin beacon
             // el navegador cancela el request y el abandono mas comun de todos
@@ -347,12 +502,76 @@ document.addEventListener("DOMContentLoaded", function () {
         embudo.ultimoCampo = nombre;
         if (!embudo.empezado) {
             embudo.empezado = true;
-            medir("cotizador_empezado", { origen: embudo.origen, primer_campo: nombre });
+            medir("cotizador_empezado", { origen: embudo.origen, producto: embudo.producto, primer_campo: nombre });
         }
     }
 
-    function abrir(origen) {
+    /* ---------- Modo producto ---------- */
+
+    const titulo = modal.querySelector("#leadTitle");
+    const campoPiezas = modal.querySelector("#lead-piezas").closest(".calc-field");
+    const selTipoBov = modal.querySelector("#lead-tipo-bovedilla");
+    const selMedidaBov = modal.querySelector("#lead-medida-bovedilla");
+    let ultimoProducto = "";
+
+    function llenarMedidasBovedilla() {
+        const lista = BOVEDILLAS_POR_TIPO[selTipoBov.value];
+        selMedidaBov.innerHTML = '<option value="">' +
+            (lista ? "Selecciona..." : "Elige primero el tipo") + "</option>" +
+            (lista ? opciones(lista) : "");
+        selMedidaBov.disabled = !lista;
+    }
+    selTipoBov.addEventListener("change", llenarMedidasBovedilla);
+
+    // producto vacio o desconocido = formulario de losa de siempre.
+    function ponerModo(producto) {
+        const prod = PRODUCTOS[producto] ? producto : "";
+        form.dataset.producto = prod;
+        modal.querySelectorAll("[data-prod]").forEach(function (el) {
+            const p = el.getAttribute("data-prod");
+            el.hidden = prod ? !(p === prod || p === "producto") : p !== "general";
+        });
+        // Piezas a lo ancho cuando el producto tiene 2 opciones o una de ancho
+        // completo; con el caseton (una sola opcion) cierra la fila a su lado.
+        campoPiezas.classList.toggle("lead-full", prod !== "caseton");
+        titulo.textContent = prod ? PRODUCTOS[prod].titulo : "Cotiza tu losa";
+
+        // Otro producto que el de la vez pasada: sus opciones empiezan en blanco
+        // para que no viaje la medida de un producto con el nombre de otro.
+        if (prod && prod !== ultimoProducto) {
+            ["peralte", "largo", "tipo_bovedilla", "altura_caseton", "medida_placas", "piezas"]
+                .forEach(function (n) { form.querySelector('[name="' + n + '"]').value = ""; });
+            llenarMedidasBovedilla();
+        }
+        if (prod) ultimoProducto = prod;
+        CAMPOS.forEach(function (c) { marcarError(c, ""); });
+        aviso.hidden = true;
+    }
+
+    // Vigueta mas larga que su claro garantizado: aviso, no bloqueo.
+    function avisoVigueta() {
+        const tope = LARGO_AVISO[form.peralte.value];
+        const largo = parseFloat(form.largo.value);
+        if (tope && largo > tope.largo) {
+            aviso.textContent = "Una vigueta " + form.peralte.value + " de " + largo.toFixed(2) +
+                " m pasa de su claro máximo garantizado (" + tope.claro + " m entre apoyos). " +
+                "Lo revisamos contigo, mándalo sin problema.";
+            aviso.hidden = false;
+        } else {
+            aviso.hidden = true;
+        }
+    }
+    form.peralte.addEventListener("change", avisoVigueta);
+    form.largo.addEventListener("change", avisoVigueta);
+
+    // Solo digitos: sin ceros a la izquierda de mas, sin signos ni decimales.
+    form.piezas.addEventListener("input", function () {
+        form.piezas.value = form.piezas.value.replace(/\D/g, "").slice(0, 6);
+    });
+
+    function abrir(origen, producto) {
         ultimoFoco = document.activeElement;
+        ponerModo(producto);
         // Si vienen de la calculadora ya nos dieron las medidas: no se las
         // volvemos a pedir.
         if (origen === "calculadora") {
@@ -368,6 +587,7 @@ document.addEventListener("DOMContentLoaded", function () {
         form.dataset.origen = origen || "cta";
         embudo = {
             origen: form.dataset.origen,
+            producto: productoActual(),
             inicio: Date.now(),
             empezado: false,
             enviado: false,
@@ -375,6 +595,7 @@ document.addEventListener("DOMContentLoaded", function () {
         };
         medir("cotizador_abierto", {
             origen: form.dataset.origen,
+            producto: embudo.producto,
             // La pregunta que importa no es cuantos abren, sino si el que
             // llego pagado abandona mas que el organico. Sin este campo los
             // dos publicos quedan revueltos en el mismo numero.
@@ -385,15 +606,19 @@ document.addEventListener("DOMContentLoaded", function () {
         document.body.classList.add("modal-open");
         // El foco automatico en movil levanta el teclado y tapa el formulario.
         if (window.innerWidth > 720) {
-            setTimeout(function () { modal.querySelector("#lead-metros").focus(); }, 320);
+            const primero = form.querySelector(".calc-field:not([hidden]) input, .calc-field:not([hidden]) select");
+            setTimeout(function () { if (primero) primero.focus(); }, 320);
         }
     }
 
-    function cerrar() {
-        abandonar("cerro_modal");
+    function cerrar(motivo) {
+        abandonar(motivo || "cerro_modal");
         modal.classList.remove("open");
         modal.setAttribute("aria-hidden", "true");
-        document.body.classList.remove("modal-open");
+        // Desde la ficha tecnica el formulario se abre encima de ella: al
+        // cancelar se vuelve a la ficha, y la pagina de atras no debe poder
+        // moverse mientras la ficha siga abierta.
+        if (!document.querySelector(".modal-overlay.open")) document.body.classList.remove("modal-open");
         if (ultimoFoco) ultimoFoco.focus();
     }
 
@@ -427,7 +652,9 @@ document.addEventListener("DOMContentLoaded", function () {
                 return;
             }
             e.preventDefault();
-            abrir(cta.getAttribute("data-origen"));
+            // data-producto se lee al momento del click y no al cargar: el
+            // boton de la ficha tecnica cambia de producto segun la ficha.
+            abrir(cta.getAttribute("data-origen"), cta.getAttribute("data-producto"));
         });
     });
 
@@ -439,7 +666,10 @@ document.addEventListener("DOMContentLoaded", function () {
     // click reporta. pagehide es el unico evento confiable en Safari movil.
     window.addEventListener("pagehide", function () { abandonar("salio_del_sitio"); });
 
-    modal.querySelector("#leadClose").addEventListener("click", cerrar);
+    modal.querySelector("#leadClose").addEventListener("click", function () { cerrar(); });
+    // Cancelar (solo en modo producto) cierra sin enviar nada y regresa el foco
+    // al boton de la tarjeta o de la ficha que lo abrio.
+    modal.querySelector("#leadCancelar").addEventListener("click", function () { cerrar("cancelo"); });
     modal.addEventListener("click", function (e) { if (e.target === modal) cerrar(); });
     document.addEventListener("keydown", function (e) {
         if (e.key === "Escape" && modal.classList.contains("open")) cerrar();
@@ -471,19 +701,56 @@ document.addEventListener("DOMContentLoaded", function () {
         if (input) input.classList.toggle("invalido", Boolean(mensaje));
     }
 
+    // Opciones del producto y piezas. Las llaves de `errores` van en el orden en
+    // que se ven los campos: el foco cae en el primero que falta.
+    function validarProducto(prod, d, errores) {
+        let medida = "";
+        if (prod === "vigueta") {
+            if (!form.peralte.value) errores.peralte = "Elige el peralte.";
+            if (!form.largo.value) errores.largo = "Elige el largo de cada pieza.";
+            medida = form.peralte.value + ", largo " + form.largo.value + " m";
+        } else if (prod === "bovedilla") {
+            if (!form.tipo_bovedilla.value) errores.tipo_bovedilla = "Elige concreto o poliestireno.";
+            else if (!form.medida_bovedilla.value) errores.medida_bovedilla = "Elige la medida.";
+            medida = form.medida_bovedilla.value;
+        } else if (prod === "caseton") {
+            if (!form.altura_caseton.value) errores.altura_caseton = "Elige la altura.";
+            medida = form.altura_caseton.value;
+        } else if (prod === "placas") {
+            medida = form.medida_placas.value.trim().replace(/\s+/g, " ");
+            if (medida.length < 2) errores.medida_placas = "Escribe la medida que necesitas.";
+        }
+        const textoPiezas = form.piezas.value.trim();
+        const piezas = /^\d+$/.test(textoPiezas) ? parseInt(textoPiezas, 10) : NaN;
+        if (!(piezas >= 1)) errores.piezas = "Pon cuántas piezas necesitas, mínimo 1.";
+        else if (piezas > PIEZAS_MAX) errores.piezas = "Para más de 100,000 piezas escríbenos directo por WhatsApp.";
+
+        d.producto = prod;
+        d.medida = medida;
+        d.piezas = piezas;
+        // Vacios a proposito: las reglas de Firestore solo los aceptan vacios
+        // cuando el lead trae producto.
+        d.metros = null;
+        d.claro = null;
+    }
+
     function validar() {
-        const d = {
-            metros: parseInt(form.metros.value, 10),
-            claro: parseFloat(form.claro.value),
-            municipio: form.municipio.value,
-            urgencia: form.urgencia.value,
-            perfil: form.perfil.value,
-            nombre: form.nombre.value.trim(),
-            telefono: form.telefono.value.replace(/\D/g, "")
-        };
+        const prod = PRODUCTOS[form.dataset.producto] ? form.dataset.producto : "";
         const errores = {};
-        if (!(d.metros >= 1)) errores.metros = "Dinos cuántos m² son, aunque sea aproximado.";
-        if (!(d.claro >= 0.5)) errores.claro = "Falta el claro entre apoyos.";
+        const d = {};
+        if (prod) {
+            validarProducto(prod, d, errores);
+        } else {
+            d.metros = parseInt(form.metros.value, 10);
+            d.claro = parseFloat(form.claro.value);
+            if (!(d.metros >= 1)) errores.metros = "Dinos cuántos m² son, aunque sea aproximado.";
+            if (!(d.claro >= 0.5)) errores.claro = "Falta el claro entre apoyos.";
+        }
+        d.municipio = form.municipio.value;
+        d.urgencia = form.urgencia.value;
+        d.perfil = form.perfil.value;
+        d.nombre = form.nombre.value.trim();
+        d.telefono = form.telefono.value.replace(/\D/g, "");
         if (!d.municipio) errores.municipio = "Elige el municipio de la obra.";
         if (!d.urgencia) errores.urgencia = "Elige para cuándo la ocupas.";
         if (!d.perfil) errores.perfil = "Elige una opción.";
@@ -491,8 +758,7 @@ document.addEventListener("DOMContentLoaded", function () {
         // WhatsApp. Solo se valida el formato del telefono si lo escribieron.
         if (d.telefono && d.telefono.length !== 10) errores.telefono = "Si nos dejas tu WhatsApp, va a 10 dígitos.";
 
-        ["metros", "claro", "municipio", "urgencia", "perfil", "nombre", "telefono"]
-            .forEach(function (c) { marcarError(c, errores[c]); });
+        CAMPOS.forEach(function (c) { marcarError(c, errores[c]); });
 
         const primerError = Object.keys(errores)[0];
         if (primerError) {
@@ -516,6 +782,7 @@ document.addEventListener("DOMContentLoaded", function () {
             });
             medir("cotizador_error", {
                 origen: form.dataset.origen || "cta",
+                producto: productoActual(),
                 campos: fallos.join(",") || "desconocido"
             });
             return;
@@ -524,6 +791,7 @@ document.addEventListener("DOMContentLoaded", function () {
         if (embudo) embudo.enviado = true;
         medir("cotizador_enviado", {
             origen: form.dataset.origen || "cta",
+            producto: productoActual(),
             urgencia: datos.urgencia,
             segundos: embudo ? Math.round((Date.now() - embudo.inicio) / 1000) : 0
         });
@@ -577,13 +845,17 @@ document.addEventListener("DOMContentLoaded", function () {
         }
 
         if (typeof gtag === "function") {
-            gtag("event", "generate_lead", {
+            const lead = {
                 folio: folio,
                 perfil: datos.perfil,
                 urgencia: datos.urgencia,
                 municipio: datos.municipio,
-                metros: datos.metros
-            });
+                producto: productoActual()
+            };
+            // Por producto no hay m2: se reportan las piezas en su lugar.
+            if (datos.producto) lead.piezas = datos.piezas;
+            else lead.metros = datos.metros;
+            gtag("event", "generate_lead", lead);
         }
 
         window.location.href = url;

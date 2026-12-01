@@ -676,12 +676,19 @@ footer {
 .why-list { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
 @media (max-width: 768px) { .why-list { grid-template-columns: 1fr; } }
 
-/* ===== Tarjeta impar en tablet: que cierre la fila centrada, sin hueco =====
-   Rangos medidos con container 1280 - padding 4rem: productos pasa a 2 columnas
-   en viewport 656-967 y garantias en 704-1043. */
-@media (min-width: 656px) and (max-width: 967px) {
-    .product-grid .product-card:last-child { grid-column: 1 / -1; width: 100%; max-width: 520px; justify-self: center; }
+/* ===== Cuatro tarjetas de producto: 1 columna en celular, 2x2 en tablet y
+   laptop, 4 en fila en pantalla ancha. Con auto-fit quedaban 3 arriba y una
+   sola abajo entre 968 y ~1300 px. */
+@media (min-width: 656px) {
+    .product-grid { grid-template-columns: repeat(2, 1fr); }
 }
+@media (min-width: 1280px) {
+    .product-grid { grid-template-columns: repeat(4, 1fr); gap: 1.5rem; }
+}
+
+/* ===== Tarjeta impar en tablet: que cierre la fila centrada, sin hueco =====
+   Rango medido con container 1280 - padding 4rem: garantias pasa a 2 columnas
+   en viewport 704-1043. */
 @media (min-width: 704px) and (max-width: 1043px) {
     .guarantees-grid .guarantee-card:last-child { grid-column: 1 / -1; width: 100%; max-width: 560px; justify-self: center; }
 }
@@ -1055,3 +1062,17 @@ footer { padding: 4rem 0 2rem; }
 /* El aviso de privacidad tiene que estar a la mano justo donde se piden los
    datos, no solo enterrado en el pie. */
 .lead-pie a { color: var(--primary-alt-text); text-decoration: underline; }
+
+/* Cotizar por producto: salir sin enviar nada y volver a la tarjeta. Sin
+   `display` propio para que el atributo hidden lo siga escondiendo. */
+.lead-cancelar { width: 100%; margin-top: 0.5rem; padding: 0.7rem; background: transparent; border: none;
+    color: var(--gray); font-weight: 600; font-size: 0.88rem; text-decoration: underline; cursor: pointer; }
+.lead-cancelar:hover { color: var(--primary); }
+.calc-field select:disabled { opacity: 0.6; cursor: not-allowed; }
+
+/* Tarjeta de placas: ilustracion del mismo alto que las fotos. */
+.product-image--ilustracion svg { display: block; width: 100%; height: 100%; transition: var(--transition); }
+.product-card:hover .product-image--ilustracion svg { transform: scale(1.1); }
+
+/* "Estima tu losa 24/7": solo el Estimador, no la atencion de Isaac. */
+.calc-card > p.calc-siempre { font-size: 0.82rem; font-weight: 600; color: var(--primary-alt-text); margin: -0.9rem 0 1rem; }

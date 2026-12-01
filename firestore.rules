@@ -30,11 +30,15 @@ service cloud.firestore {
     let d = request.resource.data;
     return d.keys().hasOnly([
              'folio', 'fecha', 'metros', 'claro', 'municipio', 'urgencia',
-             'perfil', 'nombre', 'telefono', 'gclid', 'origen', 'estatus'
+             'perfil', 'nombre', 'telefono', 'gclid', 'origen', 'estatus',
+             'producto', 'medida', 'piezas'
            ])
         && d.folio is string   && d.folio.size() == 6
-        && d.metros is number  && d.metros >= 1 && d.metros <= 100000
-        && d.claro is number   && d.claro > 0 && d.claro <= 30
+        // Dos formas validas: el lead de losa de siempre (m2 y claro) y el de
+        // cotizar por producto (producto, medida y piezas, con m2 y claro
+        // vacios). La de losa queda igual que antes para que la pagina vieja
+        // siga guardando mientras se publica la nueva.
+        && (leadDeLosa(d) || leadDeProducto(d))
         && d.municipio is string && d.municipio.size() <= 40
         && d.perfil is string    && d.perfil.size() <= 40
         // Nombre y telefono son opcionales en el formulario (llegan solos al
@@ -46,5 +50,19 @@ service cloud.firestore {
         // El estatus solo puede nacer en `nuevo`; lo demas se cambia a mano.
         && d.estatus == 'nuevo'
         && (d.gclid == null || (d.gclid is string && d.gclid.size() <= 200));
+  }
+
+  function leadDeLosa(d) {
+    return !d.keys().hasAny(['producto', 'medida', 'piezas'])
+        && d.metros is number  && d.metros >= 1 && d.metros <= 100000
+        && d.claro is number   && d.claro > 0 && d.claro <= 30;
+  }
+
+  function leadDeProducto(d) {
+    return d.keys().hasAll(['producto', 'medida', 'piezas', 'metros', 'claro'])
+        && d.producto in ['vigueta', 'bovedilla', 'caseton', 'placas']
+        && d.medida is string  && d.medida.size() >= 1 && d.medida.size() <= 80
+        && d.piezas is int     && d.piezas >= 1 && d.piezas <= 100000
+        && d.metros == null    && d.claro == null;
   }
 }

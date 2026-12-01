@@ -68,10 +68,12 @@ document.addEventListener("DOMContentLoaded", () => {
                         <div class="modal-col-row"><span>Peso del sistema</span>240 kg/m²</div>
                     </div>
                 </div>
+                <div class="modal-spec-row"><span>Varillín Gr. 60</span><strong>5/16" y 1/4" · fy = 6000 kg/cm²</strong></div>
                 <div class="modal-spec-row"><span>Peso de la semivigueta</span><strong>15 kg por metro lineal</strong></div>
                 <div class="modal-note-row">El peso del sistema (220-240 kg/m²) es el de la losa terminada: vigueta, bovedilla y capa de compresión.</div>
                 <div class="modal-section-label">Concreto</div>
-                <div class="modal-spec-row"><span>Patín prefabricado</span><strong>f'c = 250 kg/cm²</strong></div>
+                <div class="modal-spec-row"><span>Patín precolado</span><strong>f'c ≥ 250 kg/cm²</strong></div>
+                <div class="modal-spec-row"><span>Tamaño máx. de agregado (T.M.A.)</span><strong>10 mm</strong></div>
                 <div class="modal-spec-row"><span>Capa de compresión</span><strong>f'c = 200 kg/cm² (por constructor)</strong></div>
                 <div class="modal-section-label">Instalación</div>
                 <div class="modal-spec-row"><span>Separación entre puntales</span><strong>máx. 1.50 m</strong></div>
@@ -90,7 +92,8 @@ document.addEventListener("DOMContentLoaded", () => {
                 <div class="modal-spec-row"><span>Medidas alternativa</span><strong>70 × 20 × 20 cm</strong></div>
                 <div class="modal-spec-row"><span>Peraltes</span><strong>15 y 20 cm, según la medida</strong></div>
                 <div class="modal-section-label">Bovedilla de Poliestireno (EPS)</div>
-                <div class="modal-spec-row"><span>Medidas</span><strong>1.22 × 0.63 m</strong></div>
+                <div class="modal-spec-row"><span>En existencia</span><strong>1.22 × 0.63 × 15 cm y 1.22 × 0.63 × 20 cm</strong></div>
+                <div class="modal-spec-row"><span>Sobre pedido</span><strong>Peralte de 25 cm</strong></div>
                 <div class="modal-spec-row"><span>Peraltes disponibles</span><strong>15, 20 y 25 cm</strong></div>
                 <div class="modal-spec-row"><span>Ventaja</span><strong>Mayor aislamiento térmico y acústico</strong></div>
                 <div class="modal-spec-row"><span>Peso</span><strong>Más ligera que concreto</strong></div>
@@ -112,7 +115,22 @@ document.addEventListener("DOMContentLoaded", () => {
                 <div class="modal-spec-row"><span>Altura</span><strong>Variable, se fabrica a proyecto</strong></div>
                 <div class="modal-spec-row"><span>Aplicación</span><strong>Losas nervadas 1 y 2 direcciones</strong></div>
                 <div class="modal-spec-row"><span>Fabricación</span><strong>Piezas a la medida del proyecto</strong></div>
-                <div class="modal-spec-row"><span>Adicional</span><strong>También placas de poliestireno</strong></div>
+            `
+        },
+        // Sin PDF a proposito (el modal esconde el boton de descarga) y sin
+        // medida fija: el proveedor las fabrica a requerimientos del proyecto,
+        // asi que la medida la escribe el cliente al cotizar.
+        placas: {
+            tag: "Ficha Técnica",
+            title: "Placas de Poliestireno",
+            wa: "https://wa.me/524428201102?text=Hola,%20cotizacion%20placas%20de%20poliestireno",
+            html: `
+                <div class="modal-section-label">Especificaciones</div>
+                <div class="modal-spec-row"><span>Material</span><strong>Poliestireno expandido (EPS)</strong></div>
+                <div class="modal-spec-row"><span>Aplicación</span><strong>Losas nervadas</strong></div>
+                <div class="modal-spec-row"><span>Fabricación</span><strong>A requerimientos del proyecto</strong></div>
+                <div class="modal-spec-row"><span>Altura</span><strong>Variable</strong></div>
+                <div class="modal-note-row">No manejamos una medida estándar: al cotizar escribe la medida que necesitas y la fabricamos para tu proyecto.</div>
             `
         }
     };
@@ -126,6 +144,9 @@ document.addEventListener("DOMContentLoaded", () => {
         const openModal = key => {
             const d = specData[key]; if (!d) return;
             mTag.textContent = d.tag; mTitle.textContent = d.title; mCta.href = d.wa;
+            // El boton de la ficha abre el selector de ESTE producto en el
+            // cotizador (lo lee al momento del click).
+            mCta.setAttribute("data-producto", key);
             if (mPdf) { if (d.pdf) { mPdf.href = d.pdf; mPdf.style.display = ""; } else { mPdf.style.display = "none"; } }
             mBody.innerHTML = d.html;
             modal.classList.add("open"); document.body.classList.add("modal-open");
