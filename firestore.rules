@@ -1,26 +1,253 @@
 rules_version = '2';
 
-// Reglas de la coleccion `leads` del cotizador de la landing.
-//
-// El sitio es publico y no hay login, asi que cualquiera puede CREAR su lead.
-// Lo que nadie puede hacer desde el navegador es leerlos: cada documento trae
-// el telefono de un cliente y una regla de lectura abierta seria una lista de
-// contactos descargable por quien sea. Los leads se consultan desde la consola
-// de Firebase o desde el cotizador con SDK de servidor.
+// UN SOLO juego de reglas para TODO el proyecto prefabricados-mp. Firestore no
+// admite reglas por app: lo que se publique aqui REEMPLAZA completo lo anterior.
+// En este proyecto viven tres apps y las tres deben estar en este archivo:
+//   - Cotizador de Prefabricados (cotizador-prefabricados-mp.web.app)
+//   - Taller MOTOLAB (colecciones motos_*)
+//   - Landing prefabricadosmp.com (coleccion leads)
+// Si se publica solo una parte, las otras apps se quedan sin acceso. Ya paso:
+// el 2026-11-09 se perdio la regla de leads y el 2026-12-01 las del taller.
+// Este archivo = reglas del cotizador y el taller vigentes del 2026-11-09
+// (ruleset 0d40279a, sin cambios) + bloque de leads de la landing (sin cambios).
+// Cualquier copia de estas reglas en el repo del cotizador/taller debe quedar
+// IGUAL a esta.
 //
 // Desplegar con:  firebase deploy --only firestore:rules --project prefabricados-mp
 
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    function firmado() {
+      return request.auth != null;
+    }
+    function miPerfil() {
+      return get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data;
+    }
+    function esAdmin() {
+      return firmado() && miPerfil().rol == 'admin';
+    }
+    function esActivo() {
+      return firmado() && miPerfil().activo == true;
+    }
+
+    // Catálogo y configuración: todos los activos leen, solo el admin escribe
+    match /productos/{id} {
+      allow read: if esActivo();
+      allow write: if esAdmin();
+    }
+    match /configuracion/{id} {
+      allow read: if esActivo();
+      allow write: if esAdmin();
+    }
+
+    // Contador de folios: los vendedores lo incrementan al cotizar
+    match /contadores/{id} {
+      allow read, write: if esActivo();
+    }
+
+    // Cotizaciones y entregas: cualquier usuario activo las crea y actualiza;
+    // borrar solo el admin
+    match /cotizaciones/{id} {
+      allow read, create, update: if esActivo();
+      allow delete: if esAdmin();
+    }
+    match /entregas/{id} {
+      allow read, create, update: if esActivo();
+      allow delete: if esAdmin();
+    }
+
+    // Copias públicas del PDF: el cliente las abre por link directo (id aleatorio).
+    // Se puede LEER una por id, pero nunca listarlas todas.
+    match /cotizacionesPublicas/{id} {
+      allow get: if true;
+      allow list: if false;
+      allow create, update: if esActivo();
+      allow delete: if esAdmin();
+    }
+
+    // Proveedores (FERMAT, Arteaga y los que se den de alta) = listas de
+    // precios: todos los activos los leen (Cotizar necesita saber cuáles están
+    // activos; los costos ya venían en productos), solo el admin escribe
+    match /proveedores/{id} {
+      allow read: if esActivo();
+      allow write: if esAdmin();
+    }
+
+    // Usuarios: cada quien lee su propio perfil; el admin administra todos
+    match /usuarios/{uid} {
+      allow get: if firmado() && (request.auth.uid == uid || esAdmin());
+      allow list: if esAdmin();
+      allow write: if esAdmin();
+    }
+
+    // ================================================================
+    // TALLER MOTOLAB (app en Documentos/MOTOS) — colecciones motos_*
+    // Comparte el proyecto con Prefabricados pero tiene sus propios
+    // usuarios (motos_usuarios): tener cuenta en una app NO da acceso a
+    // la otra.
+    //   rol 'admin'    = dueño: ve y hace todo (costos, ganancias, reportes)
+    //   rol 'mecanico' = recibe motos, cambia estatus, entrega y cobra
+    // ================================================================
+    function motosPerfil() {
+      return get(/databases/$(database)/documents/motos_usuarios/$(request.auth.uid)).data;
+    }
+    function motosActivo() {
+      return firmado()
+        && exists(/databases/$(database)/documents/motos_usuarios/$(request.auth.uid))
+        && motosPerfil().activo == true;
+    }
+    function motosDueno() {
+      return motosActivo() && motosPerfil().rol == 'admin';
+    }
+    function motosCampos() {
+      return request.resource.data.diff(resource.data).affectedKeys();
+    }
+    // El mecánico solo toca su trabajo: estatus, notas, recepción, entrega y
+    // lo que mueve un pago. El cobro (conceptos y total) es del dueño, y
+    // cancelar también.
+    function motosCambioDeTaller() {
+      return resource.data.abierta == true
+        && request.resource.data.estado != 'cancelada'
+        && motosCampos().hasOnly([
+          'estado', 'abierta', 'estadoDesde', 'historial', 'notas', 'diagnostico',
+          'cliente', 'motivo', 'mecanico', 'mecanicoId', 'fechaPromesa', 'fechaLista', 'avisadoLista', 'fechaCierre',
+          'entrega', 'proximoServicio', 'recepcion', 'autorizada', 'cotizacionEnviada', 'pagado', 'saldo',
+          // constancia de autorización del cliente y hallazgos (daño oculto con foto); los precios
+          // del adicional y su cobro los pone el dueño (cargos/total no están en esta lista)
+          'autorizaciones', 'hallazgos',
+          // modalidad B (nov 2026): foto de la declaración manuscrita y reclamos de falla persistente
+          'declaracion', 'reclamos',
+          'actualizado'
+        ]);
+    }
+    // Ya cerrada, el mecánico solo puede cobrar lo pendiente, dejar una nota o
+    // anotar que ya le recordó su siguiente servicio
+    function motosPagoEnCerrada() {
+      return resource.data.abierta == false
+        && motosCampos().hasOnly(['pagado', 'saldo', 'notas', 'recordatorioEnviado', 'cliente', 'reclamos', 'actualizado']);
+    }
+
+    match /motos_usuarios/{uid} {
+      allow get: if firmado() && (request.auth.uid == uid || motosDueno());
+      allow list: if motosDueno();
+      // Primer dueño: un admin de Prefabricados activa el taller una sola vez
+      allow create: if motosDueno()
+        || (firmado() && request.auth.uid == uid
+            && request.resource.data.rol == 'admin'
+            && request.resource.data.activo == true
+            && !exists(/databases/$(database)/documents/motos_config/instalacion)
+            && existsAfter(/databases/$(database)/documents/motos_config/instalacion)
+            && esAdmin());
+      // El dueño administra a los demás; cada quien solo cambia su nombre
+      allow update: if (motosDueno() && request.auth.uid != uid)
+        || (motosActivo() && request.auth.uid == uid && motosCampos().hasOnly(['nombre', 'actualizado']));
+      allow delete: if motosDueno() && request.auth.uid != uid;
+    }
+
+    // Cuentas que ya existen (p. ej. de Prefabricados) piden entrar al taller
+    match /motos_solicitudes/{uid} {
+      allow get: if firmado() && (request.auth.uid == uid || motosDueno());
+      allow list: if motosDueno();
+      allow create, update: if firmado() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['nombre', 'email', 'fecha']);
+      allow delete: if motosDueno() || (firmado() && request.auth.uid == uid);
+    }
+
+    match /motos_config/{id} {
+      allow get: if (id == 'instalacion' && firmado()) || motosActivo();
+      allow list: if motosActivo();
+      allow create: if (id == 'instalacion'
+          && getAfter(/databases/$(database)/documents/motos_usuarios/$(request.auth.uid)).data.rol == 'admin'
+          && esAdmin())
+        || (id != 'instalacion' && motosDueno());
+      allow update, delete: if id != 'instalacion' && motosDueno();
+    }
+
+    match /motos_contadores/{id} {
+      allow read, write: if motosActivo();
+    }
+
+    match /motos_clientes/{id} {
+      allow read, create, update: if motosActivo();
+      allow delete: if motosDueno();
+    }
+
+    // Una recepción guardada sin internet llega sin folio: cualquiera del taller
+    // le pone el SIGUIENTE del contador (y solo ese), en la misma transacción
+    // que mueve el contador. Así dos teléfonos nunca repiten número.
+    function motosAsignaFolio() {
+      let cont = /databases/$(database)/documents/motos_contadores/ordenes;
+      return resource.data.folio == null
+        && motosCampos().hasOnly(['folio'])
+        && request.resource.data.folio is int
+        && request.resource.data.folio == (exists(cont) ? get(cont).data.siguiente : 1)
+        && getAfter(cont).data.siguiente == request.resource.data.folio + 1;
+    }
+
+    match /motos_ordenes/{id} {
+      allow read, create: if motosActivo();
+      allow update: if motosDueno()
+        || (motosActivo() && (motosCambioDeTaller() || motosPagoEnCerrada() || motosAsignaFolio()));
+      allow delete: if motosDueno();
+    }
+
+    // Pagos: el mecánico registra cobros (no devoluciones); corregir o borrar, solo el dueño
+    match /motos_pagos/{id} {
+      allow read: if motosActivo();
+      allow create: if motosActivo()
+        && request.resource.data.porUid == request.auth.uid
+        && request.resource.data.monto is number
+        && (request.resource.data.monto > 0 || motosDueno());
+      // El anticipo de una recepción sin internet se guardó sin folio: se le copia el de su orden
+      allow update: if motosDueno()
+        || (motosActivo() && resource.data.folio == null
+            && motosCampos().hasOnly(['folio'])
+            && request.resource.data.folio is int
+            && resource.data.ordenId is string && resource.data.ordenId != ''
+            && get(/databases/$(database)/documents/motos_ordenes/$(resource.data.ordenId)).data.folio == request.resource.data.folio);
+      allow delete: if motosDueno();
+    }
+
+    // Costos, ganancias e inventario (con precios de compra): solo el dueño
+    match /motos_gastos/{id} {
+      allow read, write: if motosDueno();
+    }
+    match /motos_inventario/{id} {
+      allow read, write: if motosDueno();
+    }
+
+    match /motos_fotos/{id} {
+      allow read, create: if motosActivo();
+      allow update, delete: if motosDueno();
+    }
+
+    // Mostrador, caja y proveedores: dinero y precios de compra, solo el dueño
+    match /motos_ventas/{id} {
+      allow read, write: if motosDueno();
+    }
+    match /motos_caja/{dia} {
+      allow read, write: if motosDueno();
+    }
+    match /motos_proveedores/{id} {
+      allow read, write: if motosDueno();
+    }
+
+    // Agenda: todos la usan; borrar citas, solo el dueño
+    match /motos_citas/{id} {
+      allow read, create, update: if motosActivo();
+      allow delete: if motosDueno();
+    }
+
+    // ================================================================
+    // LANDING prefabricadosmp.com: coleccion leads
+    // El sitio es publico y no hay login, asi que cualquiera puede CREAR su
+    // lead. Nadie puede leerlos desde el navegador: cada documento trae el
+    // telefono de un cliente. Se consultan desde la consola de Firebase.
+    // ================================================================
     match /leads/{leadId} {
       allow create: if leadValido();
       allow read, update, delete: if false;
-    }
-
-    // Todo lo demas cerrado.
-    match /{document=**} {
-      allow read, write: if false;
     }
   }
 
