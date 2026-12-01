@@ -16,7 +16,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;800&family=Outfit:wght@400;600;800&display=swap" rel="stylesheet">
     <!-- El ?v= fuerza a los navegadores a bajar la version nueva de estos
          archivos en cuanto cambia el HTML. Subirlo en cada publicacion. -->
-    <link rel="stylesheet" href="styles.css?v=20261205">
+    <link rel="stylesheet" href="styles.css?v=20261206">
     <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png">
     <link rel="icon" type="image/png" sizes="256x256" href="/assets/favicon-256.png">
     <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
@@ -173,7 +173,6 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     <nav id="mainnav"><ul>
         <li><a href="#inicio">Inicio</a></li>
         <li><a href="#productos">Productos</a></li>
-        <li><a href="#tecnico">Calcular</a></li>
         <li><a href="#faq">Preguntas</a></li><li><a href="#contacto">Contacto</a></li>
         <li><a data-origen="header" data-form="cotizar" href="https://wa.me/524428201102?text=Hola,%20cotizacion%20vigueta%20bovedilla%20y%20caseton" class="btn-primary-sm" target="_blank" rel="noopener">Cotizar Ahora</a></li>
     </ul></nav>
@@ -233,7 +232,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     </div></div></section>
 <section id="tecnico" class="technical-section"><div class="container">
     <div class="section-header"><h2 class="section-title">Herramientas para tu Proyecto</h2>
-        <p>Consulta los claros máximos garantizados y estima las cantidades de material antes de cotizar.</p></div>
+        <p>Consulta los claros máximos garantizados antes de cotizar.</p></div>
     <div class="tech-grid">
         <div class="claros-card">
             <h3>Claros Máximos Garantizados</h3>
@@ -258,60 +257,6 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
             </table>
             </div>
             <p class="tech-note">Ambos peraltes soportan 310 kg/m² de carga útil. Claro libre = distancia entre apoyos sin incluir el ancho del muro o trabe. Para claros mayores a 5.40 m consulta a tu proyectista.</p>
-        </div>
-        <div class="calc-card">
-            <h3>Estimador de Materiales <span class="calc-badge">Aproximado</span></h3>
-            <p>Te da una idea del material que lleva tu losa. <strong>No es una cotización ni sustituye el cálculo de tu proyectista.</strong></p>
-            <p class="calc-siempre">Estima tu losa 24/7 con el Estimador.</p>
-            <p class="calc-hint">La vigueta corre en la dirección del claro.</p>
-            <div class="calc-form">
-                <div class="calc-row-2">
-                    <div class="calc-field">
-                        <label for="calc-claro">Claro entre apoyos (m)</label>
-                        <input type="number" id="calc-claro" placeholder="Ej: 3.0" min="0.5" max="12" step="0.1">
-                        <span class="calc-sub">Lo que mide la vigueta</span>
-                    </div>
-                    <div class="calc-field">
-                        <label for="calc-largo">Ancho de la losa (m)</label>
-                        <input type="number" id="calc-largo" placeholder="Ej: 7.0" min="0.5" max="60" step="0.1">
-                        <span class="calc-sub">Perpendicular a la vigueta</span>
-                    </div>
-                </div>
-                <div class="calc-field">
-                    <label for="calc-peralte">Peralte de vigueta</label>
-                    <select id="calc-peralte">
-                        <option value="15">P-15 (claro hasta 4.80 m)</option>
-                        <option value="20">P-20 (claro hasta 5.40 m)</option>
-                    </select>
-                </div>
-                <div class="calc-field">
-                    <label for="calc-bovedilla">Tipo de bovedilla</label>
-                    <select id="calc-bovedilla">
-                        <option value="c75">Concreto 75 &times; 25 &times; 15 cm</option>
-                        <option value="c70">Concreto 70 &times; 20 &times; 20 cm</option>
-                        <option value="eps">Poliestireno 1.22 &times; 0.63 m</option>
-                    </select>
-                </div>
-                <button class="btn-primary calc-btn" onclick="calcularLosa()">Calcular materiales</button>
-                <div class="calc-warning" id="calcError" role="alert"></div>
-            </div>
-            <div class="calc-resultado" id="calcResultado">
-                <div id="calcWarning" class="calc-warning" role="alert"></div>
-                <div class="calc-items">
-                    <div class="calc-item">
-                        <span class="calc-label">Viguetas</span>
-                        <span class="calc-num" id="calcViguetaNum">—</span>
-                        <span class="calc-unit" id="calcViguetaLen">piezas</span>
-                    </div>
-                    <div class="calc-item">
-                        <span class="calc-label">Bovedillas</span>
-                        <span class="calc-num" id="calcBovedillas">—</span>
-                        <span class="calc-unit" id="calcBovedillaTipo">piezas</span>
-                    </div>
-                </div>
-                <a data-origen="calculadora" data-form="si-anuncio" class="btn-primary" id="calcWA" href="#" target="_blank" rel="noopener">Pedir cotización con estas medidas</a>
-                <p class="calc-disclaimer">Cantidades aproximadas para arrancar la conversación: las definitivas y el precio te los confirmamos con el despiece real de tu losa. El cálculo supone una losa rectangular sin huecos, volados ni trabes intermedias, y no incluye el concreto, la malla ni el acero de la capa de compresión. El diseño estructural lo define tu proyectista.</p>
-            </div>
         </div>
     </div>
 </div></section>
@@ -349,7 +294,6 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         <p>Especialistas en vigueta, bovedilla y casetón para la construcción en Querétaro, zona metropolitana y San Juan del Río.</p></div>
     <div class="footer-links"><h4>Navegación</h4><ul>
         <li><a href="#inicio">Inicio</a></li><li><a href="#productos">Productos</a></li>
-        <li><a href="#tecnico">Calcular</a></li>
         <li><a href="#faq">Preguntas</a></li><li><a href="#contacto">Contacto</a></li>
     </ul></div>
     <div class="footer-contact"><h4>Contacto</h4>
@@ -382,5 +326,5 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     </div>
   </div>
 </div>
-<script src="script.js?v=20261204"></script>
+<script src="script.js?v=20261206"></script>
 <script src="cotizador.js?v=20261204"></script></body></html>

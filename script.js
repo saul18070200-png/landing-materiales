@@ -22,8 +22,8 @@ document.addEventListener("DOMContentLoaded", () => {
     document.querySelectorAll("a[href^=\"#\"]").forEach(anchor => {
         anchor.addEventListener("click", function(e) {
             const href = this.getAttribute("href");
-            // #calcWA nace con href="#" y el estimador se lo cambia por el enlace
-            // de WhatsApp: sin este filtro querySelector truena con esa URL.
+            // href="#" a secas (botones que llenan su enlace despues) no es un
+            // ancla: sin este filtro querySelector truena con esa URL.
             if (href.length < 2 || href.charAt(0) !== "#") return;
             const target = document.querySelector(href);
             if (target) { e.preventDefault(); target.scrollIntoView({ behavior: "smooth", block: "start" }); }
@@ -162,100 +162,6 @@ document.addEventListener("DOMContentLoaded", () => {
         document.addEventListener("keydown", e => { if (e.key === "Escape") closeModal(); });
     }
 
-    // Calculadora de materiales (calibrada con datos reales de Prefabricados MP)
-    // Ancho = dimension de la pieza en la direccion del claro (a lo largo de la vigueta)
-    const BOVEDILLAS = {
-        c75: { nombre: "concreto 75×25×15 cm", ancho: 0.25 },
-        c70: { nombre: "concreto 70×20×20 cm", ancho: 0.20 },
-        eps: { nombre: "poliestireno 1.22×0.63 m", ancho: 1.22 }
-    };
-    window.calcularLosa = function() {
-        const claro = parseFloat(document.getElementById("calc-claro").value);
-        const ancho = parseFloat(document.getElementById("calc-largo").value);
-        const peralte = document.getElementById("calc-peralte").value;
-        const tipoBov = document.getElementById("calc-bovedilla").value;
-        const errEl = document.getElementById("calcError");
-        const resEl = document.getElementById("calcResultado");
-        const fallo = function(html) {
-            errEl.innerHTML = html;
-            errEl.style.display = "block";
-            resEl.classList.remove("active");
-        };
-        if (!claro || claro <= 0 || !ancho || ancho <= 0) {
-            return fallo("⚠ Ingresa el claro y el ancho de tu losa para calcular.");
-        }
-        if (claro > 12 || ancho > 60) {
-            return fallo("⚠ Revisa las medidas: parece que van en centímetros. Ingrésalas en metros.");
-        }
-        const claroMax = peralte === "15" ? 4.80 : 5.40;
-        if (claro > claroMax) {
-            const aviso = "Hola, tengo una losa con claro de " + claro + " m y ancho de " + ancho + " m. Rebasa el claro de P-" + peralte + " y necesito asesoría.";
-            return fallo("⚠ Un claro de " + claro + " m rebasa el máximo de P-" + peralte + " (" + claroMax + " m). Esa losa necesita revisión estructural, por eso no estimamos piezas. " +
-                "<a href=\"https://wa.me/524428201102?text=" + encodeURIComponent(aviso) + "\" target=\"_blank\" rel=\"noopener\">Escríbele a Isaac por WhatsApp</a>");
-        }
-        errEl.style.display = "none";
-        document.getElementById("calcWarning").style.display = "none";
-
-        const ESPACIADO = 0.80;
-        const OVERHANG = 0.20;
-        // La vigueta se apoya en los dos extremos: n tramos necesitan n+1 piezas
-        const numViguetas = Math.ceil(ancho / ESPACIADO) + 1;
-        const longVigueta = +(claro + OVERHANG).toFixed(2);
-        const m2 = claro * ancho;
-        // Bovedillas por hilera segun la medida elegida, no por area
-        const bov = BOVEDILLAS[tipoBov] || BOVEDILLAS.c75;
-        const hileras = numViguetas - 1;
-        const bovedillas = hileras * Math.ceil(claro / bov.ancho);
-
-        document.getElementById("calcViguetaNum").textContent = numViguetas;
-        document.getElementById("calcViguetaLen").textContent = "piezas de " + longVigueta + " m";
-        document.getElementById("calcBovedillas").textContent = bovedillas;
-        document.getElementById("calcBovedillaTipo").textContent = "piezas de " + bov.nombre;
-        resEl.classList.add("active");
-        // La aclaracion va dentro del mensaje a proposito: asi el cliente y Isaac
-        // ven lo mismo, y nadie llega diciendo "es que la calculadora dijo".
-        const msg = "Hola, quiero cotizar mi losa con los datos del Estimador:\n" +
-            "• Claro entre apoyos: " + claro + " m\n" +
-            "• Ancho de la losa: " + ancho + " m\n" +
-            "• Superficie: " + m2.toFixed(1) + " m²\n" +
-            "• Peralte de vigueta: P-" + peralte + "\n" +
-            "• Tipo de bovedilla: " + bov.nombre + "\n" +
-            "• Viguetas: " + numViguetas + " piezas de " + longVigueta + " m\n" +
-            "• Bovedillas: " + bovedillas + " piezas\n\n" +
-            "Entiendo que las cantidades son aproximadas y que el precio se confirma con el despiece real de la losa.";
-        document.getElementById("calcWA").href = "https://wa.me/524428201102?text=" + encodeURIComponent(msg);
-    };
-
-    // Una vez que calcularon, cualquier cambio en las medidas vuelve a correr el
-    // mismo calculo: lo que se ve en pantalla y el mensaje que viaja a WhatsApp
-    // nunca se quedan con los valores de antes. Si la medida nueva no es valida,
-    // calcularLosa esconde el resultado (y con el, el boton) y avisa por que.
-    const CAMPOS_CALC = ["calc-claro", "calc-largo", "calc-peralte", "calc-bovedilla"];
-    const firmaCalc = () => CAMPOS_CALC.map(id => document.getElementById(id).value).join("|");
-    let estimadorUsado = false;
-    let ultimaFirma = "";
-    const btnCalcular = document.querySelector(".calc-btn");
-    if (btnCalcular) btnCalcular.addEventListener("click", () => { estimadorUsado = true; ultimaFirma = firmaCalc(); });
-    CAMPOS_CALC.forEach(id => {
-        const campo = document.getElementById(id);
-        if (!campo) return;
-        const recalcular = e => {
-            if (!estimadorUsado) return;
-            // A medio teclear un decimal ("3.") el campo vale "" un instante: ahi
-            // no se recalcula, se espera al siguiente digito o a que suelten el campo.
-            if (e.type === "input" && campo.value === "") return;
-            // El change que llega al soltar el campo trae los mismos valores que el
-            // ultimo input. Recalcular otra vez reescribiria el aviso de claro
-            // excedido justo cuando le dan clic a su enlace, y ese clic se perderia.
-            const firma = firmaCalc();
-            if (firma === ultimaFirma) return;
-            ultimaFirma = firma;
-            window.calcularLosa();
-        };
-        campo.addEventListener("input", recalcular);
-        campo.addEventListener("change", recalcular);
-    });
-
 });
 
 // Medicion de contactos. Va fuera del DOMContentLoaded principal a proposito:
@@ -265,7 +171,7 @@ document.addEventListener("DOMContentLoaded", () => {
     // Los [data-form] los mide el cotizador, que es el unico que sabe si el
     // click abrio el formulario o paso derecho a WhatsApp. Contarlos aqui
     // tambien inflaba "contacto" con gente que solo vio un formulario y nunca
-    // le escribio a nadie. #calcWA y #modalCta ya traen data-form.
+    // le escribio a nadie. #modalCta ya trae data-form.
     const SELECTOR = 'a[href^="https://wa.me/"]:not([data-form]), a[href^="tel:"]';
     document.querySelectorAll(SELECTOR).forEach(a => {
         a.addEventListener("click", () => {
@@ -292,12 +198,10 @@ document.addEventListener("DOMContentLoaded", () => {
 // Eventos para Google Tag Manager (GTM-PFDQFTNV). En GTM cada uno dispara su
 // conversion de Ads:
 //   clic_whatsapp   -> "Clic en WhatsApp"             (origen = data-origen)
-//   clic_estimador  -> "Clic en Calcular (Estimador)" (boton = calcular | pedir_cotizacion)
-// Un clic nunca cuenta en las dos: "Pedir cotizacion con estas medidas" tambien
-// abre WhatsApp, pero se reporta solo como estimador.
+// (clic_estimador se fue con el Estimador de Materiales.)
 //
 // Va en document y en fase de burbuja a proposito: alcanza los enlaces que se
-// arman despues de cargar (el aviso de claro excedido) y, para cuando llega
+// arman despues de cargar y, para cuando llega
 // aqui, el cotizador ya decidio si intercepto el clic para abrir su formulario
 // (defaultPrevented). Ese clic todavia no abre WhatsApp, asi que no se cuenta.
 document.addEventListener("click", e => {
@@ -305,11 +209,7 @@ document.addEventListener("click", e => {
     if (!el) return;
     const dl = window.dataLayer = window.dataLayer || [];
     const abreWhatsApp = el.tagName === "A" && el.href.indexOf("https://wa.me/") === 0;
-    if (el.id === "calcWA") {
-        if (abreWhatsApp) dl.push({ event: "clic_estimador", boton: "pedir_cotizacion" });
-    } else if (el.classList.contains("calc-btn")) {
-        dl.push({ event: "clic_estimador", boton: "calcular" });
-    } else if (abreWhatsApp && !e.defaultPrevented) {
+    if (abreWhatsApp && !e.defaultPrevented) {
         dl.push({
             event: "clic_whatsapp",
             origen: el.getAttribute("data-origen")

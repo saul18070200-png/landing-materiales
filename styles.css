@@ -793,12 +793,12 @@ img { max-width: 100%; }
     .hero h1 { font-size: 1.85rem; line-height: 1.15; }
 }
 
-/* ===== Sección técnica: tabla de claros + calculadora ===== */
+/* ===== Sección técnica: tabla de claros ===== */
 .technical-section { background: linear-gradient(to bottom, #f8fafc, #eff6ff); }
-.tech-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; align-items: start; }
-.claros-card, .calc-card { background: white; border-radius: 16px; padding: 2.2rem; border: 1px solid #e2e8f0; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.07); }
-.claros-card h3, .calc-card h3 { font-size: 1.2rem; color: var(--primary); margin-bottom: 0.5rem; letter-spacing: -0.2px; }
-.claros-card > p, .calc-card > p { font-size: 0.92rem; color: var(--gray); margin-bottom: 1.4rem; }
+.tech-grid { display: grid; grid-template-columns: 1fr; gap: 2rem; align-items: start; }
+.claros-card { background: white; border-radius: 16px; padding: 2.2rem; border: 1px solid #e2e8f0; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.07); }
+.claros-card h3 { font-size: 1.2rem; color: var(--primary); margin-bottom: 0.5rem; letter-spacing: -0.2px; }
+.claros-card > p { font-size: 0.92rem; color: var(--gray); margin-bottom: 1.4rem; }
 .claros-table { width: 100%; border-collapse: collapse; margin-bottom: 1rem; border-radius: 10px; overflow: hidden; }
 .claros-table th { background: var(--primary); color: white; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; padding: 0.9rem 1.1rem; text-align: left; }
 .claros-table td { padding: 1rem 1.1rem; border-bottom: 1px solid #f1f5f9; font-size: 0.9rem; color: var(--primary); vertical-align: middle; }
@@ -808,27 +808,9 @@ img { max-width: 100%; }
 .claro-value { font-size: 1.3rem; font-weight: 800; color: var(--primary-alt-text); font-family: 'Outfit', sans-serif; }
 .carga-value { font-size: 1rem; font-weight: 700; color: var(--primary); }
 .tech-note { font-size: 0.8rem; color: var(--gray); border-top: 1px solid #f1f5f9; padding-top: 1rem; margin: 0; line-height: 1.5; }
-.calc-hint { font-size: 0.8rem; color: var(--primary-alt-text); font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 1rem; }
-.calc-form { display: flex; flex-direction: column; gap: 0.9rem; margin-bottom: 1.2rem; }
-.calc-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0.9rem; }
 .calc-field label { display: block; font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--primary); margin-bottom: 0.3rem; }
 .calc-field input, .calc-field select { width: 100%; padding: 0.8rem 1rem; border: 1px solid #cbd5e1; background: #f8fafc; border-radius: 8px; font-size: 0.95rem; color: var(--primary); transition: var(--transition); }
 .calc-field input:focus, .calc-field select:focus { border-color: var(--primary-alt); background: white; box-shadow: 0 0 0 3px rgba(249,115,22,0.1); }
-.calc-sub { display: block; font-size: 0.75rem; color: var(--gray); margin-top: 0.3rem; font-weight: 400; text-transform: none; letter-spacing: 0; }
-.calc-btn { width: 100%; justify-content: center; }
-.calc-resultado { display: none; }
-.calc-resultado.active { display: block; border-top: 1px solid #f1f5f9; padding-top: 1.4rem; margin-top: 0.5rem; }
-.calc-items { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem; }
-.calc-item { background: var(--light); border-radius: 12px; padding: 1.2rem; text-align: center; border: 1px solid #e2e8f0; }
-.calc-label { display: block; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; color: var(--gray); letter-spacing: 0.05em; margin-bottom: 0.3rem; }
-.calc-num { display: block; font-size: 2rem; font-weight: 800; color: var(--primary-alt-text); font-family: 'Outfit', sans-serif; line-height: 1; }
-.calc-unit { display: block; font-size: 0.8rem; color: var(--gray); margin-top: 0.2rem; }
-.calc-disclaimer { font-size: 0.78rem; color: var(--gray); margin: 0.9rem 0; line-height: 1.5; }
-.calc-badge { display: inline-block; vertical-align: middle; margin-left: 0.5rem; background: #fef3c7; color: #92400e; font-size: 0.72rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; padding: 0.22rem 0.5rem; border-radius: 4px; }
-.calc-warning { font-size: 0.84rem; color: #92400e; background: #fffbeb; border: 1px solid #fde68a; border-radius: 8px; padding: 0.75rem 1rem; margin-bottom: 0.9rem; display: none; line-height: 1.5; }
-.calc-warning a { color: #7c2d12; font-weight: 700; text-decoration: underline; }
-.calc-resultado .btn-primary { width: 100%; justify-content: center; }
-@media (max-width: 968px) { .tech-grid { grid-template-columns: 1fr; } }
 /* Fix móvil: la tabla de claros forzaba un ancho mínimo mayor al viewport y desbordaba toda la página */
 .tech-grid > * { min-width: 0; }
 @media (max-width: 600px) {
@@ -985,17 +967,13 @@ footer { padding: 4rem 0 2rem; }
 .reveal-init { opacity: 0; transform: translateY(24px); transition: opacity 0.6s ease, transform 0.6s ease; }
 .reveal-init.visible { opacity: 1; transform: none; }
 
-/* ===== Calculadora en pantallas chicas =====
-   A dos columnas, el campo "Ancho de la losa" queda fuera de pantalla y no hay
-   forma de deslizar hasta el: por debajo de 600px va apilada. */
+/* ===== Campos del formulario en pantallas chicas: que nunca empujen el ancho ===== */
 @media (max-width: 600px) {
-    .calc-row-2 { grid-template-columns: 1fr; }
     .calc-field input, .calc-field select { min-width: 0; }
 }
 
 @media (max-width: 480px) {
-    .claros-card, .calc-card { padding: 1.25rem; }
-    .calc-items { grid-template-columns: 1fr; }
+    .claros-card { padding: 1.25rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1069,6 +1047,3 @@ footer { padding: 4rem 0 2rem; }
     color: var(--gray); font-weight: 600; font-size: 0.88rem; text-decoration: underline; cursor: pointer; }
 .lead-cancelar:hover { color: var(--primary); }
 .calc-field select:disabled { opacity: 0.6; cursor: not-allowed; }
-
-/* "Estima tu losa 24/7": solo el Estimador, no la atencion de Isaac. */
-.calc-card > p.calc-siempre { font-size: 0.82rem; font-weight: 600; color: var(--primary-alt-text); margin: -0.9rem 0 1rem; }
