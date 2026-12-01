@@ -40,9 +40,6 @@ const DIAS_VIDA_GCLID = 90;
 // de la guia). Si alla la cambias, cambiala aqui.
 const DIAS_VENTANA_CONVERSION = 30;
 
-// Claro maximo que cubre la vigueta P-20. Arriba de eso no rechazamos el lead,
-// solo avisamos, igual que ya hace la calculadora del sitio.
-const CLARO_MAX = 5.4;
 
 const MUNICIPIOS = ["Querétaro", "El Marqués", "Corregidora", "San Juan del Río",
     "Tequisquiapan", "Pedro Escobedo", "Colón", "Huimilpan", "Amealco",
@@ -64,9 +61,10 @@ const PERFILES = ["Constructora", "Arquitecto", "Contratista", "Particular"];
 
 /* ---------- Cotizar por producto ---------- */
 
-// Los botones de cada tarjeta y el de su ficha tecnica traen data-producto. Con
-// eso este mismo formulario cambia m2 y claro por las opciones de ESE producto y
-// el numero de piezas: Isaac recibe el pedido listo y no tiene que repreguntar.
+// Todo se cotiza por piezas: el cliente pone las opciones del producto y el
+// numero de piezas, y Isaac recibe el pedido listo sin repreguntar. Los botones
+// de cada tarjeta y de su ficha tecnica traen data-producto y abren directo ese
+// producto; los generales ("Cotiza tu losa") primero piden elegir el producto.
 // Lo demas (municipio, urgencia, perfil, folio, Firestore, conversion) no cambia;
 // la urgencia en particular se queda porque de ella depende que "solo estoy
 // cotizando" no cuente como conversion.
@@ -78,6 +76,15 @@ const PRODUCTOS = {
     caseton:   { nombre: "Casetón",                titulo: "Cotiza Casetón",                campos: ["altura_caseton"] },
     placas:    { nombre: "Placas de poliestireno", titulo: "Cotiza Placas de Poliestireno", campos: ["medida_placas"] }
 };
+
+// Selector del cuadro general ("Cotiza tu losa"): primero el producto y luego
+// sus medidas y piezas, con los mismos campos de los selectores por tarjeta.
+const LISTA_PRODUCTOS = [
+    { value: "vigueta",   label: "Semivigueta" },
+    { value: "bovedilla", label: "Bovedilla" },
+    { value: "caseton",   label: "Casetón" },
+    { value: "placas",    label: "Placas de poliestireno" }
+];
 
 const PERALTES = [
     { value: "P-15", label: "P-15 (15 cm)" },
@@ -246,16 +253,11 @@ function conTope(promesa, ms) {
 
 function armarMensaje(datos, folio) {
     const urgencia = URGENCIAS.find(u => u.value === datos.urgencia);
-    // Por producto el pedido va en la primera linea, tal cual lo va a leer Isaac.
-    // El folio se queda en los dos casos: es lo que une el chat con el lead.
-    const encabezado = datos.producto
-        ? "Hola, quiero cotizar " + describirProducto(datos.producto, datos.medida) + ", " +
-            datos.piezas + (datos.piezas === 1 ? " pieza.\n" : " piezas.\n") +
-            "Folio: " + folio + "\n"
-        : "Hola, quiero cotizar losa.\n" +
-            "Folio: " + folio + "\n" +
-            "Metros: " + datos.metros + " m2\n" +
-            "Claro: " + datos.claro + " m\n";
+    // El pedido va en la primera linea, tal cual lo va a leer Isaac. El folio es
+    // lo que une el chat con el lead guardado.
+    const encabezado = "Hola, quiero cotizar " + describirProducto(datos.producto, datos.medida) + ", " +
+        datos.piezas + (datos.piezas === 1 ? " pieza.\n" : " piezas.\n") +
+        "Folio: " + folio + "\n";
     return encabezado +
         "Municipio: " + datos.municipio + "\n" +
         "Para: " + (urgencia ? urgencia.label : datos.urgencia) + "\n" +
@@ -294,10 +296,17 @@ function construirModal() {
       '<div class="modal-body">' +
         '<form id="leadForm" novalidate>' +
           '<div class="lead-grid">' +
-            // data-prod decide que campo se ve: "general" solo en el formulario
-            // de losa (m2 y claro), el nombre de un producto solo en ese producto
-            // y "producto" en cualquiera de los cuatro. Lo que no trae data-prod
-            // se ve siempre.
+            // data-prod decide que campo se ve: "general" solo en el cuadro
+            // general (el selector de producto), "fijo" solo cuando el boton ya
+            // trae el producto, el nombre de un producto solo con ese producto y
+            // "producto" siempre. Lo que no trae data-prod se ve siempre.
+            '<div class="calc-field lead-full" data-prod="general">' +
+              '<label for="lead-producto">&iquest;Qu&eacute; producto necesitas?</label>' +
+              '<select id="lead-producto" name="producto_elegido">' +
+                '<option value="">Selecciona...</option>' + opciones(LISTA_PRODUCTOS) +
+              '</select>' +
+              '<p class="lead-error" data-error="producto_elegido"></p>' +
+            '</div>' +
             '<div class="calc-field" data-prod="vigueta" hidden>' +
               '<label for="lead-peralte">Peralte</label>' +
               '<select id="lead-peralte" name="peralte">' +
@@ -349,17 +358,6 @@ function construirModal() {
               '<input type="text" id="lead-piezas" name="piezas" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" placeholder="Ej: 70">' +
               '<p class="lead-error" data-error="piezas"></p>' +
             '</div>' +
-            '<div class="calc-field" data-prod="general">' +
-              '<label for="lead-metros">&iquest;Cu&aacute;ntos m&sup2; de losa?</label>' +
-              '<input type="number" id="lead-metros" name="metros" min="1" step="1" inputmode="numeric" placeholder="Ej: 120" required>' +
-              '<p class="lead-error" data-error="metros"></p>' +
-            '</div>' +
-            '<div class="calc-field" data-prod="general">' +
-              '<label for="lead-claro">&iquest;Cu&aacute;l es el claro?</label>' +
-              '<input type="number" id="lead-claro" name="claro" min="0.5" step="0.1" inputmode="decimal" placeholder="Ej: 4.5" required>' +
-              '<p class="lead-hint">Metros entre apoyos, de muro a muro.</p>' +
-              '<p class="lead-error" data-error="claro"></p>' +
-            '</div>' +
             '<div class="calc-field">' +
               '<label for="lead-municipio">Municipio de la obra</label>' +
               '<select id="lead-municipio" name="municipio" required>' +
@@ -396,7 +394,7 @@ function construirModal() {
           '<button type="submit" class="btn-primary lead-submit" id="leadSubmit">' +
             '<span class="lead-submit-txt">Enviar y abrir WhatsApp</span>' +
           '</button>' +
-          '<button type="button" class="lead-cancelar" id="leadCancelar" data-prod="producto" hidden>Cancelar</button>' +
+          '<button type="button" class="lead-cancelar" id="leadCancelar" data-prod="fijo" hidden>Cancelar</button>' +
           '<p class="lead-pie">Te contesta Isaac Mojica. Sin costo y sin compromiso.<br>Al enviar aceptas nuestro <a href="/privacidad.html" target="_blank" rel="noopener">Aviso de Privacidad</a>.</p>' +
         '</form>' +
         '<div class="lead-ok" id="leadOk" hidden>' +
@@ -432,20 +430,20 @@ document.addEventListener("DOMContentLoaded", function () {
     // Sin esto no hay forma de distinguir "nadie quiere cotizar" de "todos abren
     // el formulario y se rajan". Cada paso se manda a GA4 por separado para poder
     // leer el embudo completo: abierto -> empezado -> enviado, y donde se cae.
-    const CAMPOS = ["metros", "claro",
+    const CAMPOS = ["producto_elegido",
         "peralte", "largo", "tipo_bovedilla", "medida_bovedilla", "altura_caseton", "medida_placas", "piezas",
         "municipio", "urgencia", "perfil", "nombre", "telefono"];
     // Solo los obligatorios cuentan para `primer_faltante`: con nombre y
     // telefono opcionales, "falta nombre" ya no significa que algo espantara.
-    const CAMPOS_OBLIGATORIOS = ["metros", "claro", "municipio", "urgencia", "perfil"];
     const COMUNES_OBLIGATORIOS = ["municipio", "urgencia", "perfil"];
     let embudo = null;
 
-    // En modo producto los obligatorios son las opciones de ese producto y las
-    // piezas en lugar de m2 y claro.
+    // Obligatorios: el producto (si el boton no lo trae), sus opciones, las
+    // piezas y los comunes.
     function obligatorios() {
         const p = PRODUCTOS[form.dataset.producto];
-        return p ? p.campos.concat(["piezas"], COMUNES_OBLIGATORIOS) : CAMPOS_OBLIGATORIOS;
+        return (form.dataset.fijo ? [] : ["producto_elegido"])
+            .concat(p ? p.campos : [], ["piezas"], COMUNES_OBLIGATORIOS);
     }
 
     function productoActual() {
@@ -512,7 +510,7 @@ document.addEventListener("DOMContentLoaded", function () {
     const campoPiezas = modal.querySelector("#lead-piezas").closest(".calc-field");
     const selTipoBov = modal.querySelector("#lead-tipo-bovedilla");
     const selMedidaBov = modal.querySelector("#lead-medida-bovedilla");
-    let ultimoProducto = "";
+    let ultimoModo = "";
 
     function llenarMedidasBovedilla() {
         const lista = BOVEDILLAS_POR_TIPO[selTipoBov.value];
@@ -523,30 +521,50 @@ document.addEventListener("DOMContentLoaded", function () {
     }
     selTipoBov.addEventListener("change", llenarMedidasBovedilla);
 
-    // producto vacio o desconocido = formulario de losa de siempre.
-    function ponerModo(producto) {
-        const prod = PRODUCTOS[producto] ? producto : "";
+    // Muestra los campos del producto que aplica: el que trae el boton o, en el
+    // cuadro general, el que el cliente eligio. dataset.producto es ese
+    // producto (vacio mientras no elija).
+    function mostrarCampos() {
+        const fijo = form.dataset.fijo || "";
+        const elegido = fijo || form.producto_elegido.value;
+        const prod = PRODUCTOS[elegido] ? elegido : "";
         form.dataset.producto = prod;
         modal.querySelectorAll("[data-prod]").forEach(function (el) {
             const p = el.getAttribute("data-prod");
-            el.hidden = prod ? !(p === prod || p === "producto") : p !== "general";
+            el.hidden = p === "general" ? Boolean(fijo)
+                : p === "fijo" ? !fijo
+                : p === "producto" ? false
+                : p !== prod;
         });
-        // Piezas a lo ancho cuando el producto tiene 2 opciones o una de ancho
-        // completo; con el caseton (una sola opcion) cierra la fila a su lado.
+        // Piezas a lo ancho salvo con el caseton (una sola opcion), que cierra
+        // la fila a su lado.
         campoPiezas.classList.toggle("lead-full", prod !== "caseton");
-        titulo.textContent = prod ? PRODUCTOS[prod].titulo : "Cotiza tu losa";
+        if (prod === "vigueta") avisoVigueta(); else aviso.hidden = true;
+    }
 
-        // Otro producto que el de la vez pasada: sus opciones empiezan en blanco
+    // producto vacio o desconocido = cuadro general: primero elige el producto.
+    function ponerModo(producto) {
+        const fijo = PRODUCTOS[producto] ? producto : "";
+        form.dataset.fijo = fijo;
+        titulo.textContent = fijo ? PRODUCTOS[fijo].titulo : "Cotiza tu losa";
+
+        // Otro producto u otro modo que la vez pasada: todo empieza en blanco
         // para que no viaje la medida de un producto con el nombre de otro.
-        if (prod && prod !== ultimoProducto) {
-            ["peralte", "largo", "tipo_bovedilla", "altura_caseton", "medida_placas", "piezas"]
+        const modo = fijo || "general";
+        if (modo !== ultimoModo) {
+            ["producto_elegido", "peralte", "largo", "tipo_bovedilla", "altura_caseton", "medida_placas", "piezas"]
                 .forEach(function (n) { form.querySelector('[name="' + n + '"]').value = ""; });
             llenarMedidasBovedilla();
         }
-        if (prod) ultimoProducto = prod;
+        ultimoModo = modo;
         CAMPOS.forEach(function (c) { marcarError(c, ""); });
         aviso.hidden = true;
+        mostrarCampos();
     }
+    form.producto_elegido.addEventListener("change", function () {
+        marcarError("producto_elegido", "");
+        mostrarCampos();
+    });
 
     // Vigueta mas larga que su claro garantizado: aviso, no bloqueo.
     function avisoVigueta() {
@@ -572,18 +590,6 @@ document.addEventListener("DOMContentLoaded", function () {
     function abrir(origen, producto) {
         ultimoFoco = document.activeElement;
         ponerModo(producto);
-        // Si vienen de la calculadora ya nos dieron las medidas: no se las
-        // volvemos a pedir.
-        if (origen === "calculadora") {
-            const inClaro = document.getElementById("calc-claro");
-            const inLargo = document.getElementById("calc-largo");
-            const claro = inClaro ? parseFloat(inClaro.value) : NaN;
-            const largo = inLargo ? parseFloat(inLargo.value) : NaN;
-            if (claro > 0) modal.querySelector("#lead-claro").value = claro;
-            if (claro > 0 && largo > 0) {
-                modal.querySelector("#lead-metros").value = Math.round(claro * largo);
-            }
-        }
         form.dataset.origen = origen || "cta";
         embudo = {
             origen: form.dataset.origen,
@@ -681,19 +687,6 @@ document.addEventListener("DOMContentLoaded", function () {
         tel.value = tel.value.replace(/\D/g, "").slice(0, 10);
     });
 
-    // Aviso no bloqueante: el lead entra igual, pero Isaac ya sabe que llega
-    // con un claro fuera del catalogo estandar.
-    const claroInput = modal.querySelector("#lead-claro");
-    claroInput.addEventListener("input", function () {
-        const v = parseFloat(claroInput.value);
-        if (v > CLARO_MAX) {
-            aviso.textContent = "Un claro de " + v + " m pasa del alcance de la vigueta P-20 (" + CLARO_MAX + " m). Lo revisamos contigo, mándalo sin problema.";
-            aviso.hidden = false;
-        } else {
-            aviso.hidden = true;
-        }
-    });
-
     function marcarError(campo, mensaje) {
         const p = modal.querySelector('[data-error="' + campo + '"]');
         const input = modal.querySelector('[name="' + campo + '"]');
@@ -738,14 +731,8 @@ document.addEventListener("DOMContentLoaded", function () {
         const prod = PRODUCTOS[form.dataset.producto] ? form.dataset.producto : "";
         const errores = {};
         const d = {};
-        if (prod) {
-            validarProducto(prod, d, errores);
-        } else {
-            d.metros = parseInt(form.metros.value, 10);
-            d.claro = parseFloat(form.claro.value);
-            if (!(d.metros >= 1)) errores.metros = "Dinos cuántos m² son, aunque sea aproximado.";
-            if (!(d.claro >= 0.5)) errores.claro = "Falta el claro entre apoyos.";
-        }
+        if (!prod) errores.producto_elegido = "Elige el producto que necesitas.";
+        validarProducto(prod, d, errores);
         d.municipio = form.municipio.value;
         d.urgencia = form.urgencia.value;
         d.perfil = form.perfil.value;
@@ -852,9 +839,7 @@ document.addEventListener("DOMContentLoaded", function () {
                 municipio: datos.municipio,
                 producto: productoActual()
             };
-            // Por producto no hay m2: se reportan las piezas en su lugar.
-            if (datos.producto) lead.piezas = datos.piezas;
-            else lead.metros = datos.metros;
+            lead.piezas = datos.piezas;
             gtag("event", "generate_lead", lead);
         }
 
