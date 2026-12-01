@@ -676,13 +676,13 @@ footer {
 .why-list { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
 @media (max-width: 768px) { .why-list { grid-template-columns: 1fr; } }
 
-/* ===== Cuatro tarjetas de producto: 1 columna en celular, 2x2 en tablet y
-   laptop, 4 en fila en pantalla ancha. Con auto-fit quedaban 3 arriba y una
-   sola abajo entre 968 y ~1300 px. */
+/* ===== Cuatro tarjetas de producto: 1 columna en celular, 2x2 en tablet,
+   laptop y escritorio, 4 en fila solo desde 1600 px. Con auto-fit quedaban 3
+   arriba y una sola abajo. */
 @media (min-width: 656px) {
     .product-grid { grid-template-columns: repeat(2, 1fr); }
 }
-@media (min-width: 1280px) {
+@media (min-width: 1600px) {
     .product-grid { grid-template-columns: repeat(4, 1fr); gap: 1.5rem; }
 }
 
@@ -1069,10 +1069,6 @@ footer { padding: 4rem 0 2rem; }
     color: var(--gray); font-weight: 600; font-size: 0.88rem; text-decoration: underline; cursor: pointer; }
 .lead-cancelar:hover { color: var(--primary); }
 .calc-field select:disabled { opacity: 0.6; cursor: not-allowed; }
-
-/* Tarjeta de placas: ilustracion del mismo alto que las fotos. */
-.product-image--ilustracion svg { display: block; width: 100%; height: 100%; transition: var(--transition); }
-.product-card:hover .product-image--ilustracion svg { transform: scale(1.1); }
 
 /* "Estima tu losa 24/7": solo el Estimador, no la atencion de Isaac. */
 .calc-card > p.calc-siempre { font-size: 0.82rem; font-weight: 600; color: var(--primary-alt-text); margin: -0.9rem 0 1rem; }
