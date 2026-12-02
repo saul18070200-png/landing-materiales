@@ -9,7 +9,8 @@ rules_version = '2';
 // Si se publica solo una parte, las otras apps se quedan sin acceso. Ya paso:
 // el 2026-11-09 se perdio la regla de leads y el 2026-12-01 las del taller.
 // Este archivo = reglas del cotizador y el taller vigentes del 2026-11-09
-// (ruleset 0d40279a, sin cambios) + bloque de leads de la landing (sin cambios).
+// (ruleset 0d40279a, sin cambios) + bloque de leads de la landing (desde el
+// 2026-12-01 acepta varios productos por envio en `partidas`).
 // Cualquier copia de estas reglas en el repo del cotizador/taller debe quedar
 // IGUAL a esta.
 //
@@ -258,7 +259,7 @@ service cloud.firestore {
     return d.keys().hasOnly([
              'folio', 'fecha', 'metros', 'claro', 'municipio', 'urgencia',
              'perfil', 'nombre', 'telefono', 'gclid', 'origen', 'estatus',
-             'producto', 'medida', 'piezas'
+             'producto', 'medida', 'piezas', 'partidas'
            ])
         && d.folio is string   && d.folio.size() == 6
         // Dos formas validas: el lead de losa de siempre (m2 y claro) y el de
@@ -280,7 +281,7 @@ service cloud.firestore {
   }
 
   function leadDeLosa(d) {
-    return !d.keys().hasAny(['producto', 'medida', 'piezas'])
+    return !d.keys().hasAny(['producto', 'medida', 'piezas', 'partidas'])
         && d.metros is number  && d.metros >= 1 && d.metros <= 100000
         && d.claro is number   && d.claro > 0 && d.claro <= 30;
   }
@@ -290,6 +291,36 @@ service cloud.firestore {
         && d.producto in ['vigueta', 'bovedilla', 'caseton', 'placas']
         && d.medida is string  && d.medida.size() >= 1 && d.medida.size() <= 80
         && d.piezas is int     && d.piezas >= 1 && d.piezas <= 100000
-        && d.metros == null    && d.claro == null;
+        && d.metros == null    && d.claro == null
+        // Varios productos en un mismo envio: `partidas` trae la lista completa
+        // y producto/medida/piezas repiten el primero, asi un lead de un solo
+        // producto sigue igual que antes.
+        && (!d.keys().hasAny(['partidas']) || partidasValidas(d.partidas));
+  }
+
+  // De 2 a 8 productos, cada uno con la misma forma que el producto suelto.
+  // Las reglas no tienen ciclos: se revisa renglon por renglon hasta el octavo.
+  // El tope es 8 y no mas porque Firestore corta en 1000 expresiones por
+  // escritura: en el emulador, con todos los campos llenos al maximo, 9 pasan
+  // apenas y 10 ya no. El formulario de la landing usa el mismo tope.
+  function partidasValidas(p) {
+    return p is list && p.size() >= 2 && p.size() <= 8
+        && partidaValida(p[0]) && partidaValida(p[1])
+        && (p.size() < 3 || partidaValida(p[2]))
+        && (p.size() < 4 || partidaValida(p[3]))
+        && (p.size() < 5 || partidaValida(p[4]))
+        && (p.size() < 6 || partidaValida(p[5]))
+        && (p.size() < 7 || partidaValida(p[6]))
+        && (p.size() < 8 || partidaValida(p[7]));
+  }
+
+  // Lo mas corta posible porque se repite hasta 8 veces. hasOnly + size() == 3
+  // = exactamente esos tres campos; si el renglon no es mapa, keys() falla y se
+  // rechaza.
+  function partidaValida(x) {
+    return x.keys().hasOnly(['producto', 'medida', 'piezas']) && x.keys().size() == 3
+        && x.producto in ['vigueta', 'bovedilla', 'caseton', 'placas']
+        && x.medida is string && x.medida.size() >= 1 && x.medida.size() <= 80
+        && x.piezas is int    && x.piezas >= 1 && x.piezas <= 100000;
   }
 }
