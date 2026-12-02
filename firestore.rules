@@ -31,12 +31,19 @@ service cloud.firestore {
     function esActivo() {
       return firmado() && miPerfil().activo == true;
     }
+    // Operador: vendedor que además gestiona los productos del catálogo
+    function esOperador() {
+      return esActivo() && miPerfil().rol == 'operador';
+    }
 
-    // Catálogo y configuración: todos los activos leen, solo el admin escribe
+    // Catálogo: todos los activos leen; el admin y el operador dan de alta y
+    // editan (precios, existencia, activar/desactivar); borrar, solo el admin
     match /productos/{id} {
       allow read: if esActivo();
-      allow write: if esAdmin();
+      allow create, update: if esAdmin() || esOperador();
+      allow delete: if esAdmin();
     }
+    // Configuración: todos los activos leen, solo el admin escribe
     match /configuracion/{id} {
       allow read: if esActivo();
       allow write: if esAdmin();
