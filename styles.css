@@ -1047,27 +1047,3 @@ footer { padding: 4rem 0 2rem; }
     color: var(--gray); font-weight: 600; font-size: 0.88rem; text-decoration: underline; cursor: pointer; }
 .lead-cancelar:hover { color: var(--primary); }
 .calc-field select:disabled { opacity: 0.6; cursor: not-allowed; }
-
-/* Varios productos en un envio. La lista va arriba del selector y el boton de
-   agregar abajo de las piezas. Mobile first: blancos de al menos 44 px para el
-   dedo, y los nombres largos bajan de renglon en vez de empujar el ancho. Sin
-   `display` en las cajas que se esconden, para que `hidden` funcione. */
-.lead-lista { background: var(--light); border: 1px solid var(--accent); border-radius: 10px;
-    padding: 0.7rem 0.4rem 0.35rem 0.9rem; }
-.lead-lista-titulo { margin: 0 0 0.2rem; font-size: 0.72rem; font-weight: 700; letter-spacing: 1px;
-    text-transform: uppercase; color: var(--gray); }
-.lead-lista ul { list-style: none; margin: 0; padding: 0; }
-.lead-partida { display: flex; align-items: center; gap: 0.5rem; min-height: 44px;
-    border-top: 1px solid var(--accent); }
-.lead-partida:first-child { border-top: none; }
-.lead-partida-txt { flex: 1; min-width: 0; padding: 0.35rem 0; line-height: 1.3; overflow-wrap: anywhere; }
-.lead-partida-txt strong { display: block; font-size: 0.9rem; color: var(--primary); }
-.lead-partida-pz { display: block; font-size: 0.82rem; color: var(--gray); }
-.lead-quitar { flex-shrink: 0; width: 44px; height: 44px; border: none; border-radius: 50%;
-    background: transparent; color: var(--gray); font-size: 1.5rem; line-height: 1; cursor: pointer; }
-.lead-quitar:hover, .lead-quitar:focus-visible { background: #FEE2E2; color: #DC2626; }
-.lead-agregar { width: 100%; min-height: 48px; padding: 0.75rem 1rem; border: 1.5px dashed var(--primary-alt);
-    border-radius: 8px; background: #FFF7ED; color: var(--primary-alt-text); font-family: inherit;
-    font-size: 0.95rem; font-weight: 700; cursor: pointer; }
-.lead-agregar:hover { background: #FFEDD5; }
-.lead-agregar:focus-visible { outline: 3px solid rgba(249,115,22,0.35); outline-offset: 2px; }

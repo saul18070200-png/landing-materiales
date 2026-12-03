@@ -131,11 +131,6 @@ const ALTURAS_CASETON = [
 // El mismo tope que aceptan las reglas de Firestore.
 const PIEZAS_MAX = 100000;
 
-// Productos por envio: el cliente arma su lista con "Agregar otro producto".
-// Es el tope de las reglas de Firestore (Firestore no deja revisar mas
-// renglones en una sola escritura); si se cambia aqui, se cambia alla.
-const MAX_PARTIDAS = 8;
-
 // "Semivigueta P-15, largo 3.80 m" / "Bovedilla de concreto 75x25x15 cm" /
 // "Casetón 40x40x20 cm" / "Placas de poliestireno, medida <la que escribio>"
 function describirProducto(producto, medida) {
@@ -256,22 +251,13 @@ function conTope(promesa, ms) {
     ]);
 }
 
-function textoPiezas(n) {
-    return n + (n === 1 ? " pieza" : " piezas");
-}
-
 function armarMensaje(datos, folio) {
     const urgencia = URGENCIAS.find(u => u.value === datos.urgencia);
     // El pedido va en la primera linea, tal cual lo va a leer Isaac. El folio es
-    // lo que une el chat con el lead guardado. Con varios productos, uno por
-    // renglon.
-    const pedido = datos.partidas
-        ? "Hola, quiero cotizar:\n" + datos.partidas.map(function (p) {
-            return "• " + describirProducto(p.producto, p.medida) + ": " + textoPiezas(p.piezas);
-        }).join("\n") + "\n"
-        : "Hola, quiero cotizar " + describirProducto(datos.producto, datos.medida) + ", " +
-            textoPiezas(datos.piezas) + ".\n";
-    const encabezado = pedido + "Folio: " + folio + "\n";
+    // lo que une el chat con el lead guardado.
+    const encabezado = "Hola, quiero cotizar " + describirProducto(datos.producto, datos.medida) + ", " +
+        datos.piezas + (datos.piezas === 1 ? " pieza.\n" : " piezas.\n") +
+        "Folio: " + folio + "\n";
     return encabezado +
         "Municipio: " + datos.municipio + "\n" +
         "Para: " + (urgencia ? urgencia.label : datos.urgencia) + "\n" +
@@ -314,15 +300,8 @@ function construirModal() {
             // general (el selector de producto), "fijo" solo cuando el boton ya
             // trae el producto, el nombre de un producto solo con ese producto y
             // "producto" siempre. Lo que no trae data-prod se ve siempre.
-            //
-            // La lista de lo que ya agrego va arriba del selector; el JS la
-            // muestra en cuanto hay algo.
-            '<div class="lead-full lead-lista" id="leadLista" hidden>' +
-              '<p class="lead-lista-titulo" id="leadListaTitulo">Tu lista</p>' +
-              '<ul id="leadPartidas"></ul>' +
-            '</div>' +
             '<div class="calc-field lead-full" data-prod="general">' +
-              '<label for="lead-producto" id="leadProductoLabel">&iquest;Qu&eacute; producto necesitas?</label>' +
+              '<label for="lead-producto">&iquest;Qu&eacute; producto necesitas?</label>' +
               '<select id="lead-producto" name="producto_elegido">' +
                 '<option value="">Selecciona...</option>' + opciones(LISTA_PRODUCTOS) +
               '</select>' +
@@ -378,12 +357,6 @@ function construirModal() {
               '<label for="lead-piezas">N&uacute;mero de piezas</label>' +
               '<input type="text" id="lead-piezas" name="piezas" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" placeholder="Ej: 70">' +
               '<p class="lead-error" data-error="piezas"></p>' +
-            '</div>' +
-            // Pasa lo de arriba a la lista y deja el selector libre para otro
-            // producto. Al llegar al tope se esconde y queda el aviso.
-            '<div class="lead-full" data-prod="producto" hidden>' +
-              '<button type="button" class="lead-agregar" id="leadAgregar">+ Agregar otro producto</button>' +
-              '<p class="lead-hint" id="leadTope" hidden>Hasta ' + MAX_PARTIDAS + ' productos por env&iacute;o. Si necesitas m&aacute;s, m&aacute;ndanos el resto por WhatsApp.</p>' +
             '</div>' +
             '<div class="calc-field">' +
               '<label for="lead-municipio">Municipio de la obra</label>' +
@@ -466,10 +439,8 @@ document.addEventListener("DOMContentLoaded", function () {
     let embudo = null;
 
     // Obligatorios: el producto (si el boton no lo trae), sus opciones, las
-    // piezas y los comunes. Con productos ya en la lista, el selector puede
-    // quedarse en blanco.
+    // piezas y los comunes.
     function obligatorios() {
-        if (partidas.length && editorVacio()) return COMUNES_OBLIGATORIOS.slice();
         const p = PRODUCTOS[form.dataset.producto];
         return (form.dataset.fijo ? [] : ["producto_elegido"])
             .concat(p ? p.campos : [], ["piezas"], COMUNES_OBLIGATORIOS);
@@ -511,7 +482,6 @@ document.addEventListener("DOMContentLoaded", function () {
             // El primero que falta es, casi siempre, el campo que los espanto.
             // "ninguno" = lleno todos los obligatorios y aun asi no envio.
             primer_faltante: obligatorios().filter(function (c) { return llenos.indexOf(c) === -1; })[0] || "ninguno",
-            partidas: partidas.length,
             segundos: Math.round((Date.now() - embudo.inicio) / 1000),
             // pagehide corre mientras la pagina ya se esta muriendo: sin beacon
             // el navegador cancela el request y el abandono mas comun de todos
@@ -572,72 +542,6 @@ document.addEventListener("DOMContentLoaded", function () {
         if (prod === "vigueta") avisoVigueta(); else aviso.hidden = true;
     }
 
-    /* ---------- Varios productos ---------- */
-
-    // Cada vez que toca "Agregar otro producto", lo que lleva en el selector
-    // pasa a esta lista y el selector queda libre para el siguiente. Al enviar,
-    // lo que quede en el selector tambien entra si lo lleno; si lo dejo en
-    // blanco, se manda solo la lista.
-    let partidas = [];
-    const cajaLista = modal.querySelector("#leadLista");
-    const tituloLista = modal.querySelector("#leadListaTitulo");
-    const ulPartidas = modal.querySelector("#leadPartidas");
-    const btnAgregar = modal.querySelector("#leadAgregar");
-    const avisoTope = modal.querySelector("#leadTope");
-    const etiquetaProducto = modal.querySelector("#leadProductoLabel");
-    const CAMPOS_EDITOR = ["producto_elegido", "peralte", "largo", "tipo_bovedilla", "medida_bovedilla",
-        "altura_caseton", "medida_placas", "piezas"];
-
-    function pintarLista() {
-        ulPartidas.textContent = "";
-        partidas.forEach(function (p, i) {
-            const li = document.createElement("li");
-            li.className = "lead-partida";
-            const texto = document.createElement("span");
-            texto.className = "lead-partida-txt";
-            const nombre = document.createElement("strong");
-            nombre.textContent = describirProducto(p.producto, p.medida);
-            const cuantas = document.createElement("span");
-            cuantas.className = "lead-partida-pz";
-            cuantas.textContent = p.piezas.toLocaleString("es-MX") + (p.piezas === 1 ? " pieza" : " piezas");
-            texto.append(nombre, cuantas);
-            const quitar = document.createElement("button");
-            quitar.type = "button";
-            quitar.className = "lead-quitar";
-            quitar.setAttribute("aria-label", "Quitar " + nombre.textContent);
-            quitar.textContent = "×";
-            quitar.addEventListener("click", function () {
-                partidas.splice(i, 1);
-                pintarLista();
-                medir("cotizador_quitar", { origen: form.dataset.origen || "cta", partidas: partidas.length });
-            });
-            li.append(texto, quitar);
-            ulPartidas.appendChild(li);
-        });
-        cajaLista.hidden = partidas.length === 0;
-        tituloLista.textContent = "Tu lista (" + partidas.length + ")";
-        etiquetaProducto.innerHTML = partidas.length
-            ? 'Agrega otro producto <span class="lead-opcional">(opcional)</span>'
-            : "&iquest;Qu&eacute; producto necesitas?";
-        // El que esta en el selector cuenta: con 7 en la lista, el octavo es el
-        // del selector y ya no se puede agregar otro.
-        const lleno = partidas.length >= MAX_PARTIDAS - 1;
-        btnAgregar.hidden = lleno;
-        avisoTope.hidden = !lleno;
-    }
-
-    // En blanco = sin producto elegido y sin piezas (con lista, se puede enviar asi).
-    function editorVacio() {
-        return !form.dataset.fijo && !form.producto_elegido.value && !form.piezas.value.trim();
-    }
-
-    function limpiarEditor() {
-        ["producto_elegido", "peralte", "largo", "tipo_bovedilla", "altura_caseton", "medida_placas", "piezas"]
-            .forEach(function (n) { form.querySelector('[name="' + n + '"]').value = ""; });
-        llenarMedidasBovedilla();
-        CAMPOS_EDITOR.forEach(function (c) { marcarError(c, ""); });
-    }
-
     // producto vacio o desconocido = cuadro general: primero elige el producto.
     function ponerModo(producto) {
         const fijo = PRODUCTOS[producto] ? producto : "";
@@ -645,15 +549,14 @@ document.addEventListener("DOMContentLoaded", function () {
         titulo.textContent = fijo ? PRODUCTOS[fijo].titulo : "Cotiza tu losa";
 
         // Otro producto u otro modo que la vez pasada: todo empieza en blanco
-        // para que no viaje la medida de un producto con el nombre de otro, y
-        // la lista tambien.
+        // para que no viaje la medida de un producto con el nombre de otro.
         const modo = fijo || "general";
         if (modo !== ultimoModo) {
-            limpiarEditor();
-            partidas = [];
+            ["producto_elegido", "peralte", "largo", "tipo_bovedilla", "altura_caseton", "medida_placas", "piezas"]
+                .forEach(function (n) { form.querySelector('[name="' + n + '"]').value = ""; });
+            llenarMedidasBovedilla();
         }
         ultimoModo = modo;
-        pintarLista();
         CAMPOS.forEach(function (c) { marcarError(c, ""); });
         aviso.hidden = true;
         mostrarCampos();
@@ -682,43 +585,6 @@ document.addEventListener("DOMContentLoaded", function () {
     // Solo digitos: sin ceros a la izquierda de mas, sin signos ni decimales.
     form.piezas.addEventListener("input", function () {
         form.piezas.value = form.piezas.value.replace(/\D/g, "").slice(0, 6);
-    });
-
-    // Se valida solo lo del producto (los comunes se piden hasta enviar). Si
-    // falta algo, se marca igual que al enviar y el foco cae en lo que falta.
-    btnAgregar.addEventListener("click", function () {
-        const prod = PRODUCTOS[form.dataset.producto] ? form.dataset.producto : "";
-        const errores = {};
-        const d = {};
-        if (!prod) errores.producto_elegido = "Elige el producto que necesitas.";
-        validarProducto(prod, d, errores);
-        CAMPOS_EDITOR.forEach(function (c) { marcarError(c, errores[c]); });
-        const primerError = Object.keys(errores)[0];
-        if (primerError) {
-            modal.querySelector('[name="' + primerError + '"]').focus();
-            medir("cotizador_error", {
-                origen: form.dataset.origen || "cta",
-                producto: productoActual(),
-                campos: Object.keys(errores).join(","),
-                accion: "agregar"
-            });
-            return;
-        }
-        partidas.push({ producto: d.producto, medida: d.medida, piezas: d.piezas });
-        medir("cotizador_agregar", { origen: form.dataset.origen || "cta", producto: d.producto, partidas: partidas.length });
-        // Abierto desde una tarjeta: a partir del segundo producto el selector
-        // es el general, porque el siguiente puede ser cualquiera.
-        if (form.dataset.fijo) {
-            form.dataset.fijo = "";
-            titulo.textContent = "Cotiza tu losa";
-            ultimoModo = "general";
-        }
-        limpiarEditor();
-        mostrarCampos();
-        pintarLista();
-        // En celular el selector se queda sin foco a proposito: enfocarlo abre
-        // el teclado o la rueda y tapa la lista que acaba de crecer.
-        if (window.innerWidth > 720) form.producto_elegido.focus();
     });
 
     function abrir(origen, producto) {
@@ -865,16 +731,8 @@ document.addEventListener("DOMContentLoaded", function () {
         const prod = PRODUCTOS[form.dataset.producto] ? form.dataset.producto : "";
         const errores = {};
         const d = {};
-        // Con productos en la lista y el selector en blanco, se manda la lista
-        // tal cual; si el selector trae algo, se valida y entra al final.
-        const soloLista = partidas.length > 0 && editorVacio();
-        if (soloLista) {
-            d.metros = null;
-            d.claro = null;
-        } else {
-            if (!prod) errores.producto_elegido = "Elige el producto que necesitas.";
-            validarProducto(prod, d, errores);
-        }
+        if (!prod) errores.producto_elegido = "Elige el producto que necesitas.";
+        validarProducto(prod, d, errores);
         d.municipio = form.municipio.value;
         d.urgencia = form.urgencia.value;
         d.perfil = form.perfil.value;
@@ -894,26 +752,7 @@ document.addEventListener("DOMContentLoaded", function () {
             modal.querySelector('[name="' + primerError + '"]').focus();
             return null;
         }
-        // Un producto: el lead de siempre. Varios: `partidas` trae la lista
-        // completa y producto/medida/piezas repiten el primero (asi lo piden
-        // las reglas de Firestore).
-        const todas = soloLista ? partidas.slice()
-            : partidas.concat([{ producto: d.producto, medida: d.medida, piezas: d.piezas }]);
-        d.producto = todas[0].producto;
-        d.medida = todas[0].medida;
-        d.piezas = todas[0].piezas;
-        if (todas.length > 1) d.partidas = todas;
         return d;
-    }
-
-    // Para GA4 y Ads: el producto, o "varios", y el total de piezas.
-    function resumenEnvio(datos) {
-        if (!datos.partidas) return { producto: datos.producto, piezas: datos.piezas, partidas: 1 };
-        return {
-            producto: "varios",
-            piezas: datos.partidas.reduce(function (a, p) { return a + p.piezas; }, 0),
-            partidas: datos.partidas.length
-        };
     }
 
     form.addEventListener("submit", async function (e) {
@@ -937,11 +776,9 @@ document.addEventListener("DOMContentLoaded", function () {
         }
 
         if (embudo) embudo.enviado = true;
-        const resumen = resumenEnvio(datos);
         medir("cotizador_enviado", {
             origen: form.dataset.origen || "cta",
-            producto: resumen.producto,
-            partidas: resumen.partidas,
+            producto: productoActual(),
             urgencia: datos.urgencia,
             segundos: embudo ? Math.round((Date.now() - embudo.inicio) / 1000) : 0
         });
@@ -995,15 +832,15 @@ document.addEventListener("DOMContentLoaded", function () {
         }
 
         if (typeof gtag === "function") {
-            gtag("event", "generate_lead", {
+            const lead = {
                 folio: folio,
                 perfil: datos.perfil,
                 urgencia: datos.urgencia,
                 municipio: datos.municipio,
-                producto: resumen.producto,
-                piezas: resumen.piezas,
-                partidas: resumen.partidas
-            });
+                producto: productoActual()
+            };
+            lead.piezas = datos.piezas;
+            gtag("event", "generate_lead", lead);
         }
 
         window.location.href = url;
