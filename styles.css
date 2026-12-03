@@ -1114,3 +1114,97 @@ footer { padding: 4rem 0 2rem; }
     border-radius: 50px; background: #ECFDF5; border: 1px solid #A7F3D0; color: #065F46; font-size: 0.85rem;
     font-weight: 700; line-height: 1.3; }
 .pay-factura svg { width: 16px; height: 16px; flex-shrink: 0; }
+
+/* ===== Paginas por producto: /vigueta-y-bovedilla, /bovedilla y /caseton =====
+   Mismo sistema del inicio (tipografia, botones, tarjetas, tabla de claros y
+   filas de la ficha tecnica). Mobile first: una columna; dos desde 900 px. */
+.pp-hero { padding: 132px 0 56px; color: #fff; background-color: var(--primary); background-size: cover; background-position: center; }
+.pp-back { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 44px; margin-bottom: 0.4rem; color: rgba(255,255,255,0.88);
+    font-weight: 600; font-size: 0.92rem; text-decoration: none; }
+.pp-back:hover { color: #fff; text-decoration: underline; }
+.pp-hero .hero-eyebrow { margin-bottom: 0.6rem; }
+.pp-hero h1 { color: #fff; font-size: clamp(2.1rem, 4.6vw, 3.3rem); letter-spacing: -0.8px; margin: 0 0 1rem; }
+.pp-lead { color: rgba(255,255,255,0.92); font-size: 1.12rem; max-width: 700px; margin: 0 0 1.8rem; text-shadow: 0 1px 3px rgba(15,23,42,0.6); }
+.pp-kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.7rem; max-width: 640px; margin: 0 0 2rem; }
+.pp-kpi { background: rgba(15,23,42,0.6); border: 1px solid rgba(255,255,255,0.18); border-radius: 12px; padding: 0.9rem 0.5rem; text-align: center; }
+.pp-kpi-val { display: block; font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 1.7rem; line-height: 1; color: var(--primary-alt); }
+.pp-kpi-unit { display: block; font-size: 0.75rem; color: rgba(255,255,255,0.78); margin-top: 0.2rem; }
+.pp-kpi-label { display: block; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #fff; margin-top: 0.35rem; line-height: 1.25; }
+.pp-btns { display: flex; flex-wrap: wrap; gap: 0.8rem; }
+.pp-btns .btn-primary { justify-content: center; }
+.pp-btns svg { width: 18px; height: 18px; flex-shrink: 0; }
+.btn-ficha { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; padding: 0.8rem 1.6rem; border: 2px solid rgba(255,255,255,0.85);
+    border-radius: 8px; color: #fff; font-weight: 700; text-transform: uppercase; font-size: 0.85rem; letter-spacing: 0.4px; text-decoration: none; transition: var(--transition); }
+.btn-ficha:hover { background: #fff; color: var(--primary); }
+
+.pp-section { padding: 3.5rem 0; background: #fff; }
+.pp-section.pp-alt { background: var(--light); }
+.pp-section h2 { font-size: clamp(1.5rem, 3vw, 2rem); color: var(--primary); margin: 0 0 0.6rem; letter-spacing: -0.4px; }
+.pp-intro { max-width: 780px; margin: 0 0 1.8rem; font-size: 1.05rem; }
+.pp-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; align-items: start; }
+@media (min-width: 900px) { .pp-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2rem; } }
+.pp-card { background: var(--light); border: 1px solid var(--accent); border-radius: 16px; padding: 1.6rem; min-width: 0; }
+.pp-alt .pp-card { background: #fff; }
+.pp-card h3 { font-size: 1.2rem; color: var(--primary); margin: 0 0 0.6rem; letter-spacing: -0.2px; }
+.pp-card > p { font-size: 0.98rem; margin: 0 0 0.8rem; }
+.pp-card .modal-section-label:first-child { margin-top: 0; }
+.pp-foto { margin: 0; border-radius: 16px; overflow: hidden; border: 1px solid var(--accent); background: var(--light); }
+.pp-foto img { display: block; width: 100%; height: auto; }
+.pp-foto figcaption { padding: 0.7rem 1rem; font-size: 0.85rem; color: var(--gray); background: #fff; }
+.pp-pasos { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+@media (min-width: 900px) { .pp-pasos { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.pp-pasos li { background: #fff; border: 1px solid var(--accent); border-radius: 14px; padding: 1.3rem 1.3rem 1.2rem; min-width: 0; }
+.pp-paso-num { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 50%;
+    background: var(--primary-alt-text); color: #fff; font-family: 'Outfit', sans-serif; font-weight: 800; margin-bottom: 0.7rem; }
+.pp-pasos h3 { font-size: 1.05rem; color: var(--primary); margin: 0 0 0.35rem; }
+.pp-pasos p { font-size: 0.95rem; margin: 0; }
+.pp-tabla { width: 100%; border-collapse: collapse; border-radius: 10px; overflow: hidden; }
+.pp-tabla th { background: var(--primary); color: #fff; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; padding: 0.85rem 1rem; text-align: left; }
+.pp-tabla td { padding: 0.85rem 1rem; border-bottom: 1px solid var(--accent); font-size: 0.92rem; color: var(--primary); vertical-align: top; background: #fff; overflow-wrap: break-word; }
+.pp-tabla tr:last-child td { border-bottom: none; }
+.pp-tabla td strong { color: var(--primary-alt-text); }
+@media (max-width: 480px) { .pp-tabla th { padding: 0.75rem 0.55rem; font-size: 0.7rem; letter-spacing: 0; } .pp-tabla td { padding: 0.75rem 0.55rem; font-size: 0.85rem; } }
+.pp-nota { font-size: 0.85rem; color: var(--gray); line-height: 1.55; margin: 1.2rem 0 0; }
+.pp-link { display: inline-flex; align-items: center; gap: 0.35rem; min-height: 44px; color: var(--primary-alt-text); font-weight: 700; text-decoration: none; }
+.pp-link:hover { text-decoration: underline; }
+.pp-otros { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.2rem; }
+@media (min-width: 640px) { .pp-otros { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.pp-otro { display: flex; flex-direction: column; background: #fff; border: 1px solid var(--accent); border-radius: 16px; overflow: hidden;
+    text-decoration: none; color: var(--primary); transition: var(--transition); }
+.pp-otro:hover { border-color: var(--primary-alt); box-shadow: var(--shadow-lg); transform: translateY(-3px); }
+.pp-otro img { display: block; width: 100%; height: 170px; object-fit: cover; }
+.pp-otro-txt { padding: 1rem 1.2rem 1.1rem; }
+.pp-otro-txt strong { display: block; font-family: 'Outfit', sans-serif; font-size: 1.1rem; line-height: 1.25; }
+.pp-otro-txt span { display: block; margin-top: 0.3rem; color: var(--primary-alt-text); font-weight: 700; font-size: 0.9rem; }
+.cta-banner .pp-volver { margin: 1.4rem 0 0; font-size: 1rem; }
+.cta-banner .pp-volver a { display: inline-flex; align-items: center; min-height: 44px; color: #fff; font-weight: 700; text-decoration: underline; }
+@media (max-width: 600px) {
+    .pp-hero { padding: 104px 0 40px; }
+    .pp-btns { flex-direction: column; }
+    .pp-btns a { width: 100%; }
+    .pp-kpi-val { font-size: 1.35rem; }
+    .pp-kpi-label { font-size: 0.64rem; letter-spacing: 0.2px; }
+    .pp-section { padding: 2.6rem 0; }
+    .pp-card { padding: 1.25rem; }
+}
+
+/* Tarjetas del inicio: enlazan a su pagina (titulo, foto y "Mas informacion"). */
+.product-image > a { display: block; height: 100%; }
+.product-overlay { pointer-events: none; }
+.product-info h3 a { color: inherit; text-decoration: none; }
+.product-info h3 a:hover { color: var(--primary-alt-text); }
+.product-more { display: inline-flex; align-items: center; gap: 0.35rem; min-height: 44px; margin: -0.6rem 0 0.2rem; color: var(--primary-alt-text);
+    font-weight: 700; font-size: 0.92rem; text-decoration: none; align-self: flex-start; }
+.product-more:hover { text-decoration: underline; }
+.pp-col { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; min-width: 0; }
+/* El eyebrow del inicio se centra en movil; en las paginas de producto todo va a la izquierda. */
+.pp-hero .hero-eyebrow { text-align: left; }
+/* Etiqueta y valor nunca pegados, y medidas sin cortarse a media cifra. */
+.pp-card .modal-spec-row { gap: 1rem; }
+.pp-nw { white-space: nowrap; }
+/* Las medidas dentro del valor de una fila conservan su color (la regla de la
+   ficha pinta de gris todo span de la fila). */
+.modal-spec-row strong span { color: inherit; }
+/* Renglon de grupo en las tablas (concreto / poliestireno). */
+.pp-tabla tr.pp-grupo td { background: var(--light); color: var(--primary); font-family: 'Outfit', sans-serif; font-weight: 800;
+    font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.5px; padding-top: 0.65rem; padding-bottom: 0.65rem; }

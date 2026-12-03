@@ -38,6 +38,15 @@
         ]
       },
       {
+        "source": "/@(vigueta-y-bovedilla|caseton|bovedilla)",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=600"
+          }
+        ]
+      },
+      {
         "source": "**/*.@(css|js)",
         "headers": [
           {
@@ -116,6 +125,35 @@
         "source": "/c/:id",
         "destination": "https://cotizador-prefabricados-mp.web.app/c/:id",
         "type": 301
+      },
+      {
+        "source": "/vigueta-y-bovedilla/",
+        "destination": "/vigueta-y-bovedilla",
+        "type": 301
+      },
+      {
+        "source": "/caseton/",
+        "destination": "/caseton",
+        "type": 301
+      },
+      {
+        "source": "/bovedilla/",
+        "destination": "/bovedilla",
+        "type": 301
+      }
+    ],
+    "rewrites": [
+      {
+        "source": "/vigueta-y-bovedilla",
+        "destination": "/vigueta-y-bovedilla.html"
+      },
+      {
+        "source": "/caseton",
+        "destination": "/caseton.html"
+      },
+      {
+        "source": "/bovedilla",
+        "destination": "/bovedilla.html"
       }
     ]
   }
