@@ -225,7 +225,7 @@ document.addEventListener("click", e => {
 // provocaba taps errados justo en el flujo de contacto.
 document.addEventListener("DOMContentLoaded", () => {
     const flotante = document.querySelector(".whatsapp-float");
-    const zonas = document.querySelectorAll(".contact-ctas, .cta-banner, .garantias-cta");
+    const zonas = document.querySelectorAll(".contact-ctas, .cta-banner, .garantias-cta, .wa-form");
     if (!flotante || !zonas.length || !("IntersectionObserver" in window)) return;
     const visibles = new Set();
     const obs = new IntersectionObserver(entries => {

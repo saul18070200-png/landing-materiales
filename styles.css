@@ -1075,3 +1075,36 @@ footer { padding: 4rem 0 2rem; }
     text-decoration: none; border-bottom: 2px solid transparent; transition: var(--transition); }
 .reviews-link:hover { border-bottom-color: var(--primary-alt-text); }
 @media (max-width: 480px) { .review-card { padding: 1.3rem 1.25rem 1.2rem; } }
+
+/* ===== Cotiza por WhatsApp (formulario en la pagina) =====
+   Reusa .calc-field, .lead-grid, .lead-error y .lead-pie del cotizador.
+   Mobile first: materiales en 2x2 y campos a una columna; 4 en fila y dos
+   columnas desde 560 px. Sin `display` en lo que se esconde con hidden. */
+.wa-form-section { background: var(--primary); }
+.wa-form { max-width: 760px; margin: 0 auto; background: #fff; border-radius: 16px; border-top: 4px solid var(--primary-alt);
+    padding: 2rem 2rem 1.6rem; box-shadow: var(--shadow-xl); }
+.wa-materiales { border: 0; margin: 0; padding: 0; min-width: 0; }
+.wa-materiales legend { padding: 0; margin-bottom: 0.5rem; font-size: 0.78rem; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 0.05em; color: var(--primary); }
+.wa-chips { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
+@media (min-width: 560px) { .wa-chips { grid-template-columns: repeat(4, 1fr); } }
+.wa-chip { position: relative; display: block; min-width: 0; }
+/* El checkbox queda encima de su etiqueta, invisible: sigue recibiendo el toque y el foco. */
+.wa-chip input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.wa-chip span { display: flex; align-items: center; justify-content: center; gap: 0.35rem; min-height: 48px; padding: 0.55rem 0.6rem;
+    border: 1.5px solid #cbd5e1; border-radius: 10px; background: #f8fafc; color: var(--primary); font-weight: 700;
+    font-size: 0.95rem; text-align: center; line-height: 1.2; transition: var(--transition); }
+.wa-chip:hover span { border-color: var(--primary-alt); }
+.wa-chip input:checked + span { background: #FFF7ED; border-color: var(--primary-alt-text); color: var(--primary-alt-text); }
+.wa-chip input:checked + span::before { content: "\2713"; font-weight: 800; }
+.wa-chip input:focus-visible + span { outline: 3px solid var(--primary-alt-text); outline-offset: 2px; }
+.wa-materiales.invalido .wa-chip span { border-color: #DC2626; background: #FEF2F2; }
+/* iOS deja el campo de fecha vacio sin alto y con el texto centrado. */
+.wa-form input[type="date"] { -webkit-appearance: none; appearance: none; min-height: 48px; text-align: left; }
+.wa-form input[type="date"]::-webkit-date-and-time-value { text-align: left; }
+.wa-submit { width: 100%; justify-content: center; margin-top: 1.4rem; min-height: 52px; }
+.wa-submit svg { width: 20px; height: 20px; flex-shrink: 0; }
+.wa-ok { margin: 1rem 0 0; padding: 0.85rem 1rem; border-radius: 10px; background: #ECFDF5; border: 1px solid #A7F3D0;
+    color: #065F46; font-size: 0.92rem; line-height: 1.5; text-align: center; }
+.wa-ok a { color: #065F46; font-weight: 700; text-decoration: underline; }
+@media (max-width: 480px) { .wa-form { padding: 1.4rem 1.2rem 1.3rem; } }
